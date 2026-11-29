@@ -1,0 +1,21 @@
+2026-11-16 18:29:51,115 INFO satellites.pipeline Pipeline started: data/satellites/satellites.csv -> output/run
+2026-11-16 18:29:56,298 INFO satellites.downloader Downloaded 71323 rows from Space-Track to data/satellites/satellites.csv
+2026-11-16 18:29:56,595 INFO satellites.loader Loaded 71323 rows from satellites.csv
+2026-11-16 18:29:57,485 INFO satellites.pipeline Validation: 69214 valid, 2109 invalid rows
+2026-11-16 18:29:57,490 INFO satellites.train Discarded 478 rows with other classes: {'UNKNOWN': 478}
+2026-11-16 18:29:57,562 INFO satellites.features Features: 68736 rows, 11 columns
+2026-11-16 18:29:57,571 INFO satellites.features Class distribution: {'DEBRIS': 34140, 'PAYLOAD': 27976, 'ROCKET BODY': 6620}
+2026-11-16 18:29:58,477 INFO satellites.train Split: 54989 train rows, 13747 test rows
+2026-11-16 18:29:58,480 INFO satellites.train Train classes: {'DEBRIS': 27313, 'PAYLOAD': 22380, 'ROCKET BODY': 5296}
+2026-11-16 18:29:58,482 INFO satellites.train Test classes: {'DEBRIS': 6827, 'PAYLOAD': 5596, 'ROCKET BODY': 1324}
+2026-11-16 18:29:58,482 INFO satellites.train Training RandomForest (100 trees, balanced class weights)
+2026-11-16 18:30:02,045 INFO satellites.train Macro F1: 0.865 (baseline 0.221), accuracy: 0.908
+2026-11-16 18:30:02,099 INFO satellites.train Model saved in output/run/model.joblib and metadata in output/run/metadata.json
+2026-11-16 18:30:02,103 INFO satellites.predict Model loaded from output/run/model.joblib
+2026-11-16 18:30:02,223 INFO satellites.predict Predicted 478 objects: {'PAYLOAD': 376, 'DEBRIS': 72, 'ROCKET BODY': 30}
+2026-11-16 18:30:02,438 INFO httpx2 HTTP Request: GET https://huggingface.co/api/agent-harnesses "HTTP/1.1 200 OK"
+2026-11-16 18:30:02,559 INFO httpx2 HTTP Request: GET https://huggingface.co/api/models/openai/gpt-oss-120b?expand=inferenceProviderMapping "HTTP/1.1 200 OK"
+2026-11-16 18:30:03,491 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-11-16 18:30:04,151 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-11-16 18:30:05,027 INFO httpx2 HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-11-16 18:30:05,055 INFO satellites.pipeline Pipeline finished correctly

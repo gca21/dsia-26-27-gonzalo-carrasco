@@ -73,12 +73,28 @@ La suite incluye pruebas unitarias de carga, validación, construcción de carac
 
 En local, las pruebas de integración del pipeline usan `mock` y las pruebas del cliente HF simulan `InferenceClient`; no se necesita red ni credenciales de IA.
 
+## Dashboard web
+
+El dashboard local sirve una interfaz web y una API de monitorización usando solo la biblioteca estándar de Python. Consume los artefactos reales del pipeline (`metrics.json`, `predictions.csv`, `model.joblib` y `run.log`): muestra salud, calidad de datos, métricas del modelo, distribución de clases, explicaciones de IA, logs recientes y una tabla filtrable de predicciones.
+
+```bash
+# Terminal 1: generar/actualizar datos y artefactos; --no-download evita depender de Space-Track
+python -m satellites.cli --input data/satellites/satellites.csv --output-dir output/run --no-download
+
+# Terminal 2: arrancar el dashboard
+python -m satellites.web --output-dir output/run
+```
+
+Abre <http://127.0.0.1:8000>. Si ya hay artefactos en `output/`, puedes usar `--output-dir output`. La API ofrece `GET /api/health`, `/api/metrics`, `/api/predictions` y `/api/logs`; ante artefactos ausentes o inválidos devuelve un error HTTP explícito, que también se muestra en la interfaz. El servidor escucha en `127.0.0.1` por defecto y está pensado para la demo local, no para exponerse directamente a Internet.
+
 ## Estructura
 
 ```text
 proyecto/
 ├── satellites/             # Carga, validación, características, train, predict y pipeline
 │   ├── ai/                 # Cliente mock/HF y prompt de explicación
+│   ├── web.py              # API local de monitorización
+│   ├── dashboard.html      # Interfaz web
 │   └── scripts/            # Ejecución programada y comprobación de métricas
 ├── tests/satellites/       # Pruebas unitarias y de integración
 ├── data/satellites/        # Muestra y datos locales
@@ -88,9 +104,16 @@ proyecto/
 └── AI_USAGE.md             # Registro de uso de IA
 ```
 
-## Continuidad hacia el Proyecto III
+## Siguiente nivel para el Proyecto III
 
-En el Proyecto III se podrá añadir una API o aplicación sobre las funciones existentes de entrenamiento, predicción y explicación, definir un contrato de análisis, y completar CI, despliegue y monitorización. El dominio y el pipeline se mantienen como base, sin rehacer el núcleo de datos.
+La demo ya cubre monitorización y exploración de resultados del pipeline. Para completar el ciclo end-to-end y reforzar la presentación, los siguientes pasos recomendados son:
+
+1. Añadir un endpoint de predicción bajo demanda que valide un registro y reutilice `SatellitesPredictor`, mostrando clase, probabilidades y explicación opcional.
+2. Separar configuración y lógica del servicio para permitir que dashboard y API se desplieguen juntos, y añadir pruebas de contrato para sus endpoints.
+3. Ampliar CI para probar la API y validar artefactos de demo, y documentar una ejecución reproducible sin credenciales ni llamadas externas.
+4. Empaquetar API y dashboard para despliegue (por ejemplo, contenedor) y publicar una URL si el entorno lo permite; mientras tanto, la demo local queda documentada arriba.
+
+En la exposición conviene contar la separación de responsabilidades: scikit-learn toma la decisión, la IA solo explica, y el dashboard lee los resultados del backend sin datos simulados.
 
 ## Uso de IA
 

@@ -1,0 +1,82 @@
+{
+  "trained_at": "2026-11-16T17:30:02+00:00",
+  "sklearn_version": "1.9.1",
+  "random_state": 42,
+  "split": "StratifiedGroupKFold(n_splits=5), groups=LAUNCH|SITE",
+  "classes": [
+    "DEBRIS",
+    "PAYLOAD",
+    "ROCKET BODY"
+  ],
+  "features": {
+    "numeric": [
+      "PERIOD",
+      "INCLINATION",
+      "APOGEE",
+      "PERIGEE",
+      "LAUNCH_YEAR",
+      "LAUNCH_MONTH",
+      "DECAYED"
+    ],
+    "categorical": [
+      "COUNTRY",
+      "SITE",
+      "ORBIT_CLASS",
+      "RCS_SIZE"
+    ]
+  },
+  "rows": {
+    "total": 68736,
+    "train": 54989,
+    "test": 13747
+  },
+  "metrics": {
+    "accuracy": 0.9083436386120608,
+    "f1_macro": 0.8646402513078467,
+    "baseline_f1_macro": 0.2212177181556009,
+    "per_class": {
+      "DEBRIS": {
+        "precision": 0.9583206571341649,
+        "recall": 0.922806503588692,
+        "f1": 0.9402283411685695,
+        "support": 6827
+      },
+      "PAYLOAD": {
+        "precision": 0.9318223696333149,
+        "recall": 0.9036812008577555,
+        "f1": 0.9175360609634401,
+        "support": 5596
+      },
+      "ROCKET BODY": {
+        "precision": 0.6471935853379153,
+        "recall": 0.8534743202416919,
+        "f1": 0.7361563517915309,
+        "support": 1324
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "DEBRIS",
+        "PAYLOAD",
+        "ROCKET BODY"
+      ],
+      "matrix": [
+        [
+          6300,
+          256,
+          271
+        ],
+        [
+          194,
+          5057,
+          345
+        ],
+        [
+          80,
+          114,
+          1130
+        ]
+      ]
+    }
+  }
+}

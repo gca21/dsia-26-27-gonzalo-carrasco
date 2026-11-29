@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <title>Orbit Watch · Monitor de objetos espaciales</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07111f;
+      --panel: #0d1b2b;
+      --panel-raised: #112338;
+      --line: #20364d;
+      --muted: #91a5ba;
+      --text: #edf5fc;
+      --cyan: #66e4dc;
+      --blue: #79a9ff;
+      --amber: #ffca76;
+      --red: #ff8585;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 87% -12%, rgba(32, 111, 143, .2), transparent 36rem),
+        linear-gradient(rgba(69, 108, 139, .055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(69, 108, 139, .055) 1px, transparent 1px),
+        var(--bg);
+      background-size: auto, 40px 40px, 40px 40px, auto;
+    }
+    button, input, select { font: inherit; }
+    .shell { max-width: 1440px; margin: auto; padding: 28px 40px 48px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 48px; }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .brand-mark {
+      width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid #34717c;
+      border-radius: 13px; color: var(--cyan); background: rgba(102, 228, 220, .08);
+    }
+    .brand-mark svg { width: 24px; }
+    .brand-name { font-size: 15px; font-weight: 750; letter-spacing: .13em; }
+    .brand-sub { color: var(--muted); font-size: 11px; margin-top: 3px; letter-spacing: .12em; text-transform: uppercase; }
+    .top-actions { display: flex; align-items: center; gap: 16px; }
+    .live { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 12px currentColor; }
+    .dot.ok { color: var(--cyan); background: var(--cyan); }
+    .dot.bad { color: var(--red); background: var(--red); }
+    button {
+      color: var(--text); background: var(--panel-raised); border: 1px solid var(--line); border-radius: 9px;
+      padding: 9px 13px; cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    button:hover { border-color: #3d7289; background: #162d43; }
+    .intro { margin-bottom: 27px; }
+    .eyebrow { color: var(--cyan); font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+    h1 { font-size: clamp(29px, 4vw, 43px); letter-spacing: -.04em; margin: 8px 0 7px; }
+    .subtitle { color: var(--muted); font-size: 14px; margin: 0; }
+    .status-banner {
+      display: none; margin: 18px 0 22px; padding: 12px 15px; border: 1px solid #725448; border-radius: 10px;
+      background: rgba(91, 52, 39, .32); color: #ffd2ad; font-size: 13px;
+    }
+    .status-banner.visible { display: block; }
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 25px 0 16px; }
+    .card { border: 1px solid var(--line); border-radius: 13px; background: rgba(13, 27, 43, .9); }
+    .kpi { padding: 19px 20px; min-height: 126px; position: relative; overflow: hidden; }
+    .kpi::after { content: ""; position: absolute; width: 88px; height: 88px; right: -25px; bottom: -34px; border-radius: 50%; background: var(--glow, rgba(102,228,220,.09)); }
+    .kpi-label { color: var(--muted); font-size: 12px; }
+    .kpi-value { font-size: 29px; font-weight: 680; letter-spacing: -.04em; margin-top: 12px; }
+    .kpi-note { margin-top: 5px; font-size: 11px; color: var(--muted); }
+    .columns { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, .85fr); gap: 16px; }
+    .section { padding: 20px; }
+    .section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; margin-bottom: 18px; }
+    h2 { font-size: 15px; margin: 0; letter-spacing: -.01em; }
+    .section-hint { color: var(--muted); font-size: 11px; margin-top: 5px; }
+    .model-chip { color: var(--cyan); border: 1px solid #26555e; border-radius: 20px; padding: 6px 9px; font-size: 10px; white-space: nowrap; }
+    .bars { display: grid; gap: 14px; }
+    .bar-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; font-size: 12px; }
+    .bar-label { display: flex; align-items: center; gap: 8px; }
+    .swatch { width: 8px; height: 8px; border-radius: 3px; background: var(--bar-color); }
+    .bar-count { color: #cfdeec; font-variant-numeric: tabular-nums; }
+    .track { height: 6px; border-radius: 8px; background: #1b2b3c; overflow: hidden; }
+    .fill { height: 100%; width: 0; background: var(--bar-color); border-radius: inherit; transition: width .45s ease; }
+    .model-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 23px; padding-top: 17px; border-top: 1px solid var(--line); }
+    .model-stat-label { color: var(--muted); font-size: 11px; }
+    .model-stat-value { margin-top: 6px; font-weight: 650; font-size: 17px; }
+    .model-stat-value small { color: var(--muted); font-size: 10px; font-weight: 400; }
+    .table-card { margin-top: 16px; overflow: hidden; }
+    .table-top { padding: 19px 20px 14px; display: flex; justify-content: space-between; align-items: center; gap: 15px; }
+    .filters { display: flex; gap: 8px; }
+    .filters input, .filters select {
+      color: var(--text); background: #091726; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+      outline: none; font-size: 12px;
+    }
+    .filters input:focus, .filters select:focus { border-color: #4a9b9e; }
+    .filters input { width: 190px; }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; min-width: 750px; text-align: left; }
+    th { color: #829ab0; font-size: 10px; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; padding: 11px 20px; background: rgba(6, 16, 28, .55); }
+    td { padding: 13px 20px; border-top: 1px solid rgba(32, 54, 77, .7); font-size: 12px; vertical-align: middle; }
+    tbody tr:hover { background: rgba(102, 228, 220, .035); }
+    .norad { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .object-name { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--badge-border); border-radius: 20px; padding: 5px 8px; color: var(--badge-color); background: var(--badge-bg); font-size: 10px; white-space: nowrap; }
+    .confidence { display: flex; align-items: center; gap: 8px; min-width: 105px; }
+    .confidence-track { width: 54px; height: 4px; background: #203147; border-radius: 5px; }
+    .confidence-fill { height: 100%; border-radius: inherit; background: var(--cyan); }
+    .explanation { color: #a9bdcf; max-width: 310px; line-height: 1.55; }
+    .empty { color: var(--muted); text-align: center; padding: 28px; }
+    .table-foot { border-top: 1px solid var(--line); padding: 12px 20px; color: var(--muted); font-size: 11px; }
+    .logs { margin-top: 16px; }
+    .log-lines { font: 11px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; color: #9ab0c4; white-space: pre-wrap; max-height: 180px; overflow: auto; }
+    .log-lines .success { color: var(--cyan); }
+    .updated { color: var(--muted); font-size: 11px; }
+    .footer { margin-top: 24px; color: #71879c; font-size: 11px; display: flex; justify-content: space-between; gap: 15px; }
+    @media (max-width: 900px) {
+      .shell { padding: 24px 22px 40px; }
+      .columns { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 650px) {
+      .shell { padding: 19px 14px 32px; }
+      .topbar { margin-bottom: 35px; }
+      .top-actions { gap: 10px; }
+      .live { max-width: 110px; }
+      .kpis { grid-template-columns: 1fr 1fr; gap: 9px; }
+      .kpi { padding: 15px; min-height: 112px; }
+      .kpi-value { font-size: 25px; }
+      .section { padding: 16px; }
+      .table-top { align-items: flex-start; flex-direction: column; padding: 16px; }
+      .filters { width: 100%; }
+      .filters input { flex: 1; min-width: 0; }
+      .filters select { max-width: 140px; }
+      .footer { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5c4.4-1.2 7.3-4.1 8.5-8.5M7 7l2.5 2.5M14.5 14.5 17 17M10 5.5a5 5 0 0 1 8.5 8.5M5 18l-1 2 2-1 1-2-2-1-1 2Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2" stroke="currentColor" stroke-width="1.5"/></svg>
+        </div>
+        <div><div class="brand-name">ORBIT WATCH</div><div class="brand-sub">Satellite intelligence</div></div>
+      </div>
+      <div class="top-actions">
+        <div class="live"><span class="dot" id="health-dot"></span><span id="health-label">Conectando al servicio</span></div>
+        <button id="refresh" type="button" aria-label="Actualizar datos">↻&nbsp; Actualizar</button>
+      </div>
+    </header>
+
+    <section class="intro">
+      <div class="eyebrow">Centro de operaciones · SATCAT</div>
+      <h1>Monitor de objetos espaciales</h1>
+      <p class="subtitle">Estado del pipeline, rendimiento del modelo y clasificación de objetos no identificados.</p>
+    </section>
+
+    <div class="status-banner" id="error-banner" role="status"></div>
+    <section class="kpis" aria-label="Resumen del pipeline">
+      <article class="card kpi" style="--glow:rgba(102,228,220,.1)">
+        <div class="kpi-label">Registros procesados</div><div class="kpi-value" id="rows-in">—</div>
+        <div class="kpi-note" id="rows-note">Catálogo SATCAT</div>
+      </article>
+      <article class="card kpi" style="--glow:rgba(121,169,255,.12)">
+        <div class="kpi-label">Objetos clasificados</div><div class="kpi-value" id="predicted">—</div>
+        <div class="kpi-note" id="explained-note">Predicciones del modelo</div>
+      </article>
+      <article class="card kpi" style="--glow:rgba(255,202,118,.11)">
+        <div class="kpi-label">F1 macro</div><div class="kpi-value" id="f1">—</div>
+        <div class="kpi-note" id="baseline-note">Rendimiento del clasificador</div>
+      </article>
+      <article class="card kpi" style="--glow:rgba(121,169,255,.1)">
+        <div class="kpi-label">Calidad de datos</div><div class="kpi-value" id="quality">—</div>
+        <div class="kpi-note" id="invalid-note">Filas válidas del catálogo</div>
+      </article>
+    </section>
+
+    <div class="columns">
+      <section class="card section">
+        <div class="section-head">
+          <div><h2>Distribución de predicciones</h2><div class="section-hint">Objetos desconocidos agrupados por clase estimada</div></div>
+          <span class="model-chip">RANDOM FOREST · SCIKIT-LEARN</span>
+        </div>
+        <div class="bars" id="class-bars"></div>
+        <div class="model-stats">
+          <div><div class="model-stat-label">Accuracy</div><div class="model-stat-value" id="accuracy">—</div></div>
+          <div><div class="model-stat-label">F1 macro · baseline</div><div class="model-stat-value" id="baseline-f1">—</div></div>
+        </div>
+      </section>
+      <section class="card section">
+        <div class="section-head">
+          <div><h2>Estado del servicio</h2><div class="section-hint">Salud y artefactos de la última ejecución</div></div>
+          <span class="model-chip" id="pipeline-status">COMPROBANDO</span>
+        </div>
+        <div class="bars" id="artifact-list"></div>
+        <div class="model-stats">
+          <div><div class="model-stat-label">Tasa de error</div><div class="model-stat-value" id="error-rate">—</div></div>
+          <div><div class="model-stat-label">Explicaciones IA</div><div class="model-stat-value" id="explanations">—</div></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card table-card">
+      <div class="table-top">
+        <div><h2>Explorador de predicciones</h2><div class="section-hint" id="table-summary">Cargando resultados del backend…</div></div>
+        <div class="filters">
+          <input id="search" type="search" placeholder="Buscar objeto o NORAD ID" aria-label="Buscar predicciones">
+          <select id="type-filter" aria-label="Filtrar por clase"><option value="">Todas las clases</option></select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>NORAD ID</th><th>Nombre</th><th>Tipo catálogo</th><th>Predicción</th><th>Confianza</th><th>Explicación IA</th></tr></thead>
+          <tbody id="prediction-rows"><tr><td class="empty" colspan="6">Conectando con la API local…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="table-foot" id="table-foot">—</div>
+    </section>
+
+    <section class="card section logs">
+      <div class="section-head">
+        <div><h2>Actividad reciente</h2><div class="section-hint">Últimas líneas del log del pipeline</div></div>
+        <span class="updated" id="updated-at">Última actualización: —</span>
+      </div>
+      <div class="log-lines" id="log-lines">Esperando logs…</div>
+    </section>
+    <footer class="footer"><span>ORBIT WATCH · Proyecto III · Clasificación de objetos espaciales</span><span>Datos servidos desde los artefactos locales del pipeline</span></footer>
+  </main>
+  <script>
+    const state = { predictions: [], health: null };
+    const colors = {
+      "PAYLOAD": { color: "#66e4dc", border: "#26555e", bg: "rgba(102,228,220,.08)" },
+      "DEBRIS": { color: "#ffca76", border: "#705b38", bg: "rgba(255,202,118,.08)" },
+      "ROCKET BODY": { color: "#91b5ff", border: "#3d527b", bg: "rgba(121,169,255,.09)" }
+    };
+    const formatNumber = value => new Intl.NumberFormat("es-ES").format(value ?? 0);
+    const percent = value => `${(Number(value || 0) * 100).toFixed(1)}%`;
+    const setText = (id, value) => { document.getElementById(id).textContent = value; };
+
+    async function fetchJSON(path) {
+      const response = await fetch(path, { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `${path}: HTTP ${response.status}`);
+      return data;
+    }
+
+    function renderHealth(health) {
+      state.health = health;
+      const ok = health.status === "ok";
+      const dot = document.getElementById("health-dot");
+      dot.className = `dot ${ok ? "ok" : "bad"}`;
+      setText("health-label", ok ? "Servicio operativo" : "Servicio degradado");
+      setText("pipeline-status", ok ? "PIPELINE OK" : "REVISAR PIPELINE");
+      const artifactList = document.getElementById("artifact-list");
+      artifactList.replaceChildren();
+      for (const [file, exists] of Object.entries(health.artifacts || {})) {
+        const row = document.createElement("div");
+        row.className = "bar-meta";
+        const label = document.createElement("span");
+        label.textContent = file;
+        const value = document.createElement("span");
+        value.textContent = exists ? "Disponible" : "No encontrado";
+        value.style.color = exists ? "var(--cyan)" : "var(--red)";
+        row.append(label, value);
+        artifactList.append(row);
+      }
+    }
+
+    function renderMetrics(metrics) {
+      setText("rows-in", formatNumber(metrics.rows_in));
+      setText("rows-note", `${formatNumber(metrics.rows_valid)} válidos · ${formatNumber(metrics.rows_invalid)} inválidos`);
+      setText("predicted", formatNumber(metrics.predictions?.objects));
+      setText("explained-note", `${formatNumber(metrics.predictions?.explained)} explicaciones generadas por IA`);
+      setText("f1", percent(metrics.model?.f1_macro));
+      setText("baseline-note", `Baseline: ${percent(metrics.model?.baseline_f1_macro)}`);
+      setText("quality", percent(1 - Number(metrics.error_rate || 0)));
+      setText("invalid-note", `Tasa de error: ${percent(metrics.error_rate)}`);
+      setText("accuracy", percent(metrics.model?.accuracy));
+      setText("baseline-f1", percent(metrics.model?.baseline_f1_macro));
+      setText("error-rate", percent(metrics.error_rate));
+      setText("explanations", formatNumber(metrics.predictions?.explained));
+      setText("updated-at", `Última ejecución: ${new Date(metrics.updated_at).toLocaleString("es-ES")}`);
+      renderBars(metrics.predictions?.by_type || {});
+    }
+
+    function renderBars(counts) {
+      const holder = document.getElementById("class-bars");
+      holder.replaceChildren();
+      const entries = Object.entries(counts);
+      const maximum = Math.max(1, ...entries.map(([, count]) => Number(count)));
+      for (const [label, count] of entries) {
+        const style = colors[label] || { color: "#91a5ba" };
+        const group = document.createElement("div");
+        const meta = document.createElement("div");
+        meta.className = "bar-meta";
+        const name = document.createElement("span");
+        name.className = "bar-label";
+        const swatch = document.createElement("span");
+        swatch.className = "swatch";
+        swatch.style.setProperty("--bar-color", style.color);
+        const text = document.createElement("span");
+        text.textContent = label;
+        name.append(swatch, text);
+        const number = document.createElement("span");
+        number.className = "bar-count";
+        number.textContent = formatNumber(count);
+        meta.append(name, number);
+        const track = document.createElement("div");
+        track.className = "track";
+        const fill = document.createElement("div");
+        fill.className = "fill";
+        fill.style.setProperty("--bar-color", style.color);
+        fill.style.width = `${Math.max(3, Number(count) / maximum * 100)}%`;
+        track.append(fill);
+        group.append(meta, track);
+        holder.append(group);
+      }
+    }
+
+    function fillTypeFilter(items) {
+      const filter = document.getElementById("type-filter");
+      const previous = filter.value;
+      const types = [...new Set(items.map(item => item.PREDICTED_TYPE))].sort();
+      filter.replaceChildren(new Option("Todas las clases", ""));
+      for (const type of types) filter.add(new Option(type, type));
+      if (types.includes(previous)) filter.value = previous;
+    }
+
+    function renderPredictions() {
+      const query = document.getElementById("search").value.trim().toLocaleLowerCase("es");
+      const selectedType = document.getElementById("type-filter").value;
+      const filtered = state.predictions.filter(item => {
+        const searchable = `${item.NORAD_CAT_ID} ${item.SATNAME} ${item.OBJECT_TYPE} ${item.PREDICTED_TYPE}`.toLocaleLowerCase("es");
+        return searchable.includes(query) && (!selectedType || item.PREDICTED_TYPE === selectedType);
+      });
+      const body = document.getElementById("prediction-rows");
+      body.replaceChildren();
+      setText("table-summary", `${formatNumber(filtered.length)} de ${formatNumber(state.predictions.length)} objetos · ordenados por resultados del pipeline`);
+      setText("table-foot", `Mostrando ${formatNumber(filtered.length)} predicciones. La clase la determina el modelo local; la IA solo redacta explicaciones.`);
+      if (!filtered.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 6;
+        cell.className = "empty";
+        cell.textContent = "No hay predicciones que coincidan con la búsqueda.";
+        row.append(cell);
+        body.append(row);
+        return;
+      }
+      for (const item of filtered) {
+        const row = document.createElement("tr");
+        const id = document.createElement("td");
+        id.className = "norad";
+        id.textContent = item.NORAD_CAT_ID || "—";
+        const name = document.createElement("td");
+        name.className = "object-name";
+        name.textContent = item.SATNAME || "Sin nombre";
+        name.title = item.SATNAME || "";
+        const original = document.createElement("td");
+        original.textContent = item.OBJECT_TYPE || "—";
+        const prediction = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = "badge";
+        const color = colors[item.PREDICTED_TYPE] || { color: "#91a5ba", border: "#3b4b5c", bg: "transparent" };
+        badge.style.setProperty("--badge-color", color.color);
+        badge.style.setProperty("--badge-border", color.border);
+        badge.style.setProperty("--badge-bg", color.bg);
+        badge.textContent = item.PREDICTED_TYPE || "—";
+        prediction.append(badge);
+        const confidence = document.createElement("td");
+        confidence.className = "confidence";
+        const pct = Math.max(0, Math.min(100, Number(item.PROBABILITY) * 100));
+        const track = document.createElement("span");
+        track.className = "confidence-track";
+        const fill = document.createElement("span");
+        fill.className = "confidence-fill";
+        fill.style.width = `${pct}%`;
+        track.append(fill);
+        const label = document.createElement("span");
+        label.textContent = `${pct.toFixed(0)}%`;
+        confidence.append(track, label);
+        const explanation = document.createElement("td");
+        explanation.className = "explanation";
+        explanation.textContent = item.EXPLANATION || "—";
+        row.append(id, name, original, prediction, confidence, explanation);
+        body.append(row);
+      }
+    }
+
+    async function refreshDashboard() {
+      const banner = document.getElementById("error-banner");
+      banner.classList.remove("visible");
+      const results = await Promise.allSettled([
+        fetchJSON("/api/health"),
+        fetchJSON("/api/metrics"),
+        fetchJSON("/api/predictions"),
+        fetchJSON("/api/logs")
+      ]);
+      const errors = [];
+      if (results[0].status === "fulfilled") renderHealth(results[0].value);
+      else {
+        errors.push(results[0].reason.message);
+        const dot = document.getElementById("health-dot");
+        dot.className = "dot bad";
+        setText("health-label", "API no disponible");
+      }
+      if (results[1].status === "fulfilled") renderMetrics(results[1].value);
+      else errors.push(results[1].reason.message);
+      if (results[2].status === "fulfilled") {
+        state.predictions = results[2].value.items;
+        fillTypeFilter(state.predictions);
+        renderPredictions();
+      } else errors.push(results[2].reason.message);
+      if (results[3].status === "fulfilled") {
+        const logs = document.getElementById("log-lines");
+        logs.textContent = results[3].value.lines.join("\n") || "El log de esta ejecución está vacío.";
+        if (results[3].value.lines.some(line => line.includes("Pipeline finished correctly"))) logs.classList.add("success");
+      } else errors.push(results[3].reason.message);
+      if (errors.length) {
+        banner.textContent = `No se pudieron cargar algunos datos: ${errors.join(" · ")}`;
+        banner.classList.add("visible");
+      }
+      setText("updated-at", `Datos consultados: ${new Date().toLocaleTimeString("es-ES")}`);
+    }
+
+    document.getElementById("refresh").addEventListener("click", refreshDashboard);
+    document.getElementById("search").addEventListener("input", renderPredictions);
+    document.getElementById("type-filter").addEventListener("change", renderPredictions);
+    refreshDashboard();
+  </script>
+</body>
+</html>

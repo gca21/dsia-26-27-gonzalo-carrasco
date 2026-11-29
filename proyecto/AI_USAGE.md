@@ -49,3 +49,5 @@ En la ejecución real se enviaron al proveedor el prompt con la clase predicha, 
 ## 2. IA como asistente de desarrollo
 
 Se ha usado inteligencia artificial generativa como apoyo en tareas de diseño y depuración de código, así como en la redacción de documentación, recayendo siempre la implementación final y el entendimiento de la misma en el alumno.
+
+Para el Proyecto III, se utilizó GitHub Copilot como asistente de IA generativa para diseñar e implementar la interfaz de monitorización, sus endpoints de lectura y pruebas, y para actualizar esta documentación. La interfaz se verificó contra los artefactos reales del pipeline y la suite automatizada del proyecto.
