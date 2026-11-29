@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from typing import Protocol
 
+import requests
 from huggingface_hub import InferenceClient
 
 logger = logging.getLogger(__name__)
@@ -44,8 +45,7 @@ class HFClient:
     ) -> None:
         self.model = model
         self.max_tokens = max_tokens
-        # inference_provider=None lets Hugging Face choose; "groq", "publicai"...
-        # forces one. The token can be a Hugging Face token or the provider's key
+        # inference_provider=None lets Hugging Face choose; a value forces one.
         self._client = InferenceClient(
             model=model, provider=inference_provider, token=token, timeout=timeout
         )
@@ -62,13 +62,63 @@ class HFClient:
             raise AIClientError(f"Hugging Face call failed: {error}") from error
 
 
+class GroqClient:
+    """Direct Groq chat-completions client using a Groq API key."""
+
+    name = "groq"
+    API_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+    def __init__(
+        self,
+        model: str,
+        api_key: str,
+        max_tokens: int = 500,
+        timeout: float = 30.0,
+    ) -> None:
+        self.model = model
+        self.api_key = api_key
+        self.max_tokens = max_tokens
+        self.timeout = timeout
+
+    def complete(self, prompt: str) -> str:
+        try:
+            response = requests.post(
+                self.API_URL,
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json={
+                    "model": self.model,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "max_tokens": self.max_tokens,
+                    "temperature": 0.0,
+                },
+                timeout=self.timeout,
+            )
+        except requests.RequestException as error:
+            raise AIClientError(f"Groq request failed: {error}") from error
+
+        if not 200 <= response.status_code < 300:
+            detail = response.text.strip()[:500]
+            raise AIClientError(
+                f"Groq returned HTTP {response.status_code}: {detail}"
+            )
+        try:
+            content = response.json()["choices"][0]["message"]["content"]
+        except (IndexError, KeyError, TypeError, ValueError) as error:
+            raise AIClientError("Groq returned an invalid chat completion response") from error
+        if content is not None and not isinstance(content, str):
+            raise AIClientError("Groq returned non-text completion content")
+        return content or ""
+
+
 def get_client(
     provider: str = "mock",
     model: str | None = None,
     token: str | None = None,
     inference_provider: str | None = None,
+    groq_api_key: str | None = None,
+    groq_model: str | None = None,
 ) -> ModelClient:
-    """Builds the client chosen by AI_PROVIDER ('mock' or 'hf')"""
+    """Builds the client chosen by AI_PROVIDER ('mock', 'hf', or 'groq')."""
 
     if provider == "mock":
         return MockClient()
@@ -78,6 +128,13 @@ def get_client(
         if not model:
             raise AIClientError("AI_PROVIDER=hf requires HF_MODEL (owner/name)")
         return HFClient(model=model, token=token, inference_provider=inference_provider)
+    if provider == "groq":
+        if not groq_api_key:
+            raise AIClientError("AI_PROVIDER=groq requires GROQ_API_KEY")
+        return GroqClient(
+            model=groq_model or "openai/gpt-oss-120b",
+            api_key=groq_api_key,
+        )
     raise AIClientError(f"Unknown AI provider: {provider!r}")
 
 
@@ -97,6 +154,8 @@ if __name__ == "__main__":
             model=os.getenv("HF_MODEL"),
             token=os.getenv("HF_TOKEN"),
             inference_provider=os.getenv("HF_INFERENCE_PROVIDER") or None,
+            groq_api_key=os.getenv("GROQ_API_KEY"),
+            groq_model=os.getenv("GROQ_MODEL") or None,
         )
         print(f"Client: {client.name}")
         answer = client.complete("Reply with one short sentence: what is a satellite?")

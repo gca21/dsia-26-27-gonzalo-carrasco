@@ -1,6 +1,6 @@
 # Proyecto II — Clasificación y explicación de objetos espaciales
 
-Pipeline reproducible para validar el catálogo SATCAT de Space-Track, entrenar un clasificador scikit-learn y predecir el tipo de objetos cuyo catálogo no lo especifica. Para las predicciones más seguras, un cliente opcional de Hugging Face puede redactar una explicación en español. El modo `mock` permite ejecutar las pruebas y el pipeline sin llamar a un servicio de IA.
+Pipeline reproducible para validar el catálogo SATCAT de Space-Track, entrenar un clasificador scikit-learn y predecir el tipo de objetos cuyo catálogo no lo especifica. Para las predicciones más seguras, un cliente opcional puede redactar una explicación en español mediante Groq o Hugging Face. El modo `mock` permite ejecutar las pruebas y el pipeline sin llamar a un servicio de IA.
 
 Este repositorio es la base del Proyecto III: el mismo núcleo de datos, entrenamiento, inferencia y cliente de IA se podrá ampliar con una API o aplicación, despliegue y monitorización.
 
@@ -24,7 +24,7 @@ python -m pip install -r requirements.txt
 cp .env.example .env
 ```
 
-El pipeline descarga los datos por defecto. Para ello, rellena en `.env` las credenciales `SPACETRACK_USER` y `SPACETRACK_PASS`. La IA usa `AI_PROVIDER=mock` por defecto y no necesita token. La plantilla configura `HF_MODEL=openai/gpt-oss-120b` y `HF_INFERENCE_PROVIDER=groq` como opción para el cliente HF. Para activar llamadas reales, cambia `AI_PROVIDER=hf` y proporciona en `HF_TOKEN` una credencial válida para el proveedor. Consulta [AI_USAGE.md](AI_USAGE.md) para más detalles. Las pruebas siguen usando mock o clientes simulados y no realizan llamadas reales.
+El pipeline descarga los datos por defecto. Para ello, rellena en `.env` las credenciales `SPACETRACK_USER` y `SPACETRACK_PASS`. La IA usa `AI_PROVIDER=mock` por defecto y no necesita token. Para una clave emitida por Groq, configura `AI_PROVIDER=groq`, `GROQ_API_KEY` y `GROQ_MODEL=openai/gpt-oss-120b`; ese cliente llama directamente a la API de Groq. Usa `AI_PROVIDER=hf` y `HF_TOKEN` solo si quieres autenticarte mediante Hugging Face Inference Providers. No pongas una clave Groq en `HF_TOKEN`. Consulta [AI_USAGE.md](AI_USAGE.md) para más detalles. Las pruebas usan clientes simulados y no realizan llamadas reales.
 
 ## Ejecutar el pipeline
 
@@ -55,9 +55,17 @@ La evaluación utiliza una partición agrupada y estratificada por evento de lan
 
 Como referencia, la ejecución registrada en `output/metrics.json` el 12-11-2026 procesó 71.305 filas, validó 69.196 (tasa de error del 2,96 %) y obtuvo accuracy `0.9063` y F1 `0.8579`, frente a `0.2213` de F1 para la línea base. Predijo 478 objetos y generó tres explicaciones. Estas métricas dependen de la versión y del contenido del catálogo y no son una garantía para ejecuciones futuras.
 
-## Hugging Face y explicación
+## Proveedores de IA y explicación
 
-El borde de IA está definido en [`satellites/ai/client.py`](satellites/ai/client.py): `MockClient` y `HFClient` comparten el contrato `complete(prompt) -> str`. El cliente real usa `huggingface_hub.InferenceClient` y la tarea `chat_completion`, con `openai/gpt-oss-120b` enrutado a `groq` según `.env.example`. `AI_PROVIDER=mock` sigue siendo el valor inicial: esa configuración no activa por sí sola el servicio real. El prompt de [`satellites/ai/explain.py`](satellites/ai/explain.py) solicita una explicación breve a partir de los datos orbitales y las probabilidades del clasificador.
+El borde de IA está definido en [`satellites/ai/client.py`](satellites/ai/client.py): `MockClient`, `HFClient` y `GroqClient` comparten el contrato `complete(prompt) -> str`. `GroqClient` usa la API compatible con OpenAI de Groq y la variable `GROQ_API_KEY`; `HFClient` usa `huggingface_hub.InferenceClient` y las credenciales de Hugging Face. Para activar Groq en local, configura en `.env`:
+
+```dotenv
+AI_PROVIDER=groq
+GROQ_API_KEY=<tu clave de Groq>
+GROQ_MODEL=openai/gpt-oss-120b
+```
+
+Si tu clave Groq estaba guardada como `HF_TOKEN`, mueve su valor localmente a `GROQ_API_KEY` y no lo compartas. `AI_PROVIDER=mock` sigue siendo el valor inicial y no activa servicios externos. El prompt de [`satellites/ai/explain.py`](satellites/ai/explain.py) solicita una explicación breve a partir de los datos orbitales y las probabilidades del clasificador.
 
 La IA generativa no decide la clase ni modifica la predicción, esa decisión pertenece al modelo local de scikit-learn. Las explicaciones son informativas y no se validan automáticamente. En la ejecución del 12-11-2026, [`output/run.log`](output/run.log) registra tres respuestas HTTP 200 del endpoint de chat de Groq y [`output/predictions.csv`](output/predictions.csv) conserva las tres explicaciones. Las pruebas sustituyen el cliente de red por dobles o usan `MockClient`, no necesitan un token ni hacen llamadas a proveedores.
 
@@ -71,11 +79,11 @@ python -m pytest --cov=satellites --cov-report=term-missing
 
 La suite incluye pruebas unitarias de carga, validación, construcción de características, entrenamiento, carga e inferencia del modelo, cliente de IA y CLI, además de pruebas de integración del pipeline con datos y clientes controlados.
 
-En local, las pruebas de integración del pipeline usan `mock` y las pruebas del cliente HF simulan `InferenceClient`; no se necesita red ni credenciales de IA.
+En local, las pruebas de integración del pipeline usan `mock` y las pruebas de los clientes HF y Groq simulan sus respuestas; no se necesita red ni credenciales de IA.
 
 ## Dashboard web
 
-El dashboard local sirve una interfaz web y una API de monitorización usando solo la biblioteca estándar de Python. Consume los artefactos reales del pipeline (`metrics.json`, `predictions.csv`, `model.joblib` y `run.log`): muestra salud, calidad de datos, métricas del modelo, distribución de clases, explicaciones de IA, logs recientes y una tabla filtrable de predicciones.
+El dashboard local sirve una interfaz web y una API de monitorización sin dependencias web adicionales. Consume los artefactos reales del pipeline (`metrics.json`, `predictions.csv`, `model.joblib` y `run.log`): muestra salud, calidad de datos, métricas del modelo, distribución de clases, explicaciones de IA, logs recientes y una tabla filtrable de predicciones. Incluye también un formulario para enviar un registro al modelo ya entrenado, ver las probabilidades por clase y, si se solicita, generar una explicación.
 
 ```bash
 # Terminal 1: generar/actualizar datos y artefactos; --no-download evita depender de Space-Track
@@ -85,14 +93,22 @@ python -m satellites.cli --input data/satellites/satellites.csv --output-dir out
 python -m satellites.web --output-dir output/run
 ```
 
-Abre <http://127.0.0.1:8000>. Si ya hay artefactos en `output/`, puedes usar `--output-dir output`. La API ofrece `GET /api/health`, `/api/metrics`, `/api/predictions` y `/api/logs`; ante artefactos ausentes o inválidos devuelve un error HTTP explícito, que también se muestra en la interfaz. El servidor escucha en `127.0.0.1` por defecto y está pensado para la demo local, no para exponerse directamente a Internet.
+Abre <http://127.0.0.1:8000>. Si ya hay artefactos en `output/`, puedes usar `--output-dir output`. La API ofrece `GET /api/health`, `/api/metrics`, `/api/options`, `/api/predictions`, `/api/logs` y `POST /api/predict`. `/api/options` obtiene países y lugares de lanzamiento de las categorías aprendidas por el codificador del modelo; el formulario los presenta como desplegables y el backend rechaza valores que no estén en ese vocabulario. El tamaño radar usa las categorías definidas por el validador, y la clase orbital se deriva de las altitudes. `/api/predict` valida los datos con `SatellitesValidator`, deriva año y clase orbital, carga el modelo una vez y reutiliza `SatellitesPredictor`; no reentrena el modelo. La explicación es opcional, viene desactivada y requiere marcar la casilla. Con `AI_PROVIDER=groq` o `AI_PROVIDER=hf`, los campos orbitales usados en el prompt se envían al proveedor elegido; con `mock` no hay llamada externa. Si falla la explicación, el backend registra el detalle técnico en sus logs, pero la respuesta muestra solo un mensaje genérico y conserva la predicción. Ante datos inválidos o artefactos ausentes, la API devuelve un error HTTP explícito. El servidor escucha en `127.0.0.1` por defecto y está pensado para la demo local, no para exponerse directamente a Internet.
+
+Ejemplo de predicción sin explicación externa:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/predict \
+  -H "Content-Type: application/json" \
+  -d '{"LAUNCH":"2020-05-01","APOGEE":550,"PERIGEE":540,"PERIOD":95,"INCLINATION":53,"COUNTRY":"US","SITE":"AFETR","RCS_SIZE":"SMALL"}'
+```
 
 ## Estructura
 
 ```text
 proyecto/
 ├── satellites/             # Carga, validación, características, train, predict y pipeline
-│   ├── ai/                 # Cliente mock/HF y prompt de explicación
+│   ├── ai/                 # Clientes mock/HF/Groq y prompt de explicación
 │   ├── web.py              # API local de monitorización
 │   ├── dashboard.html      # Interfaz web
 │   └── scripts/            # Ejecución programada y comprobación de métricas
@@ -106,14 +122,14 @@ proyecto/
 
 ## Siguiente nivel para el Proyecto III
 
-La demo ya cubre monitorización y exploración de resultados del pipeline. Para completar el ciclo end-to-end y reforzar la presentación, los siguientes pasos recomendados son:
+La demo ya cubre monitorización, exploración de resultados y predicción bajo demanda. Para completar el ciclo end-to-end y reforzar la presentación, los siguientes pasos recomendados son:
 
-1. Añadir un endpoint de predicción bajo demanda que valide un registro y reutilice `SatellitesPredictor`, mostrando clase, probabilidades y explicación opcional.
-2. Separar configuración y lógica del servicio para permitir que dashboard y API se desplieguen juntos, y añadir pruebas de contrato para sus endpoints.
-3. Ampliar CI para probar la API y validar artefactos de demo, y documentar una ejecución reproducible sin credenciales ni llamadas externas.
+1. Añadir métricas por clase y calibración para que las probabilidades sean más interpretables y señalar predicciones que deban revisarse.
+2. Comparar ejecuciones para visualizar cambios en calidad de datos, distribuciones y rendimiento del modelo.
+3. Ampliar CI con pruebas de contrato y un smoke test del dashboard usando el proveedor mock.
 4. Empaquetar API y dashboard para despliegue (por ejemplo, contenedor) y publicar una URL si el entorno lo permite; mientras tanto, la demo local queda documentada arriba.
 
-En la exposición conviene contar la separación de responsabilidades: scikit-learn toma la decisión, la IA solo explica, y el dashboard lee los resultados del backend sin datos simulados.
+En la exposición conviene contar la separación de responsabilidades: scikit-learn toma la decisión tanto en el pipeline como en la predicción interactiva, la IA solo explica y el dashboard consume el backend real.
 
 ## Uso de IA
 

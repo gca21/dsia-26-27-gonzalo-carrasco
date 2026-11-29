@@ -16,6 +16,8 @@ class Settings:
     hf_token: str | None = None
     hf_model: str | None = None
     hf_inference_provider: str | None = None
+    groq_api_key: str | None = None
+    groq_model: str = "openai/gpt-oss-120b"
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -27,4 +29,6 @@ class Settings:
             hf_token=os.getenv("HF_TOKEN") or None,
             hf_model=os.getenv("HF_MODEL") or None,
             hf_inference_provider=os.getenv("HF_INFERENCE_PROVIDER") or None,
+            groq_api_key=os.getenv("GROQ_API_KEY") or None,
+            groq_model=os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b",
         )

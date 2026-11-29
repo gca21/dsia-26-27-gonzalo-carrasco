@@ -54,6 +54,7 @@ def isolated_env(monkeypatch):
     for name in (
         "SPACETRACK_USER", "SPACETRACK_PASS",
         "AI_PROVIDER", "HF_TOKEN", "HF_MODEL", "HF_INFERENCE_PROVIDER",
+        "GROQ_API_KEY", "GROQ_MODEL",
     ):
         monkeypatch.delenv(name, raising=False)
 

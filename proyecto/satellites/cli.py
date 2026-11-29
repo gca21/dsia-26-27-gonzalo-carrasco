@@ -57,6 +57,8 @@ def main(argv: list[str] | None = None) -> int:
             settings.hf_model,
             settings.hf_token,
             settings.hf_inference_provider,
+            groq_api_key=settings.groq_api_key,
+            groq_model=settings.groq_model,
         )
         downloader = None
         if not args.no_download:

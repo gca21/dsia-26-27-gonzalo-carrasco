@@ -5,7 +5,13 @@ from types import SimpleNamespace
 import pytest
 
 from satellites.ai import client as client_module
-from satellites.ai.client import AIClientError, HFClient, MockClient, get_client
+from satellites.ai.client import (
+    AIClientError,
+    GroqClient,
+    HFClient,
+    MockClient,
+    get_client,
+)
 
 
 class FakeInferenceClient:
@@ -39,7 +45,12 @@ def test_get_client_returns_mock_by_default():
 
 @pytest.mark.parametrize(
     "provider, model, token",
-    [("hf", "owner/name", None), ("hf", None, "hf_token"), ("other", None, None)],
+    [
+        ("hf", "owner/name", None),
+        ("hf", None, "hf_token"),
+        ("groq", None, None),
+        ("other", None, None),
+    ],
 )
 def test_get_client_raises_if_config_is_invalid(provider, model, token):
     # Act and assert
@@ -85,3 +96,46 @@ def test_hf_client_passes_the_inference_provider(monkeypatch):
 
     # Assert
     assert captured["provider"] == "groq"
+
+
+def test_groq_client_posts_to_groq_with_its_own_api_key(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        status_code = 200
+        text = ""
+
+        def json(self):
+            return {"choices": [{"message": {"content": "Groq response"}}]}
+
+    def fake_post(url, headers, json, timeout):
+        captured.update(url=url, headers=headers, body=json, timeout=timeout)
+        return FakeResponse()
+
+    monkeypatch.setattr(client_module.requests, "post", fake_post)
+    client = get_client(
+        "groq",
+        groq_api_key="gsk-test-key",
+        groq_model="openai/gpt-oss-120b",
+    )
+
+    answer = client.complete("explain this classification")
+
+    assert isinstance(client, GroqClient)
+    assert answer == "Groq response"
+    assert captured["url"] == GroqClient.API_URL
+    assert captured["headers"]["Authorization"] == "Bearer gsk-test-key"
+    assert captured["body"]["model"] == "openai/gpt-oss-120b"
+    assert captured["body"]["messages"][0]["content"] == "explain this classification"
+
+
+def test_groq_client_reports_http_errors(monkeypatch):
+    class FakeResponse:
+        status_code = 429
+        text = '{"error":"rate limit"}'
+
+    monkeypatch.setattr(client_module.requests, "post", lambda *args, **kwargs: FakeResponse())
+    client = GroqClient(model="openai/gpt-oss-120b", api_key="gsk-test-key")
+
+    with pytest.raises(AIClientError, match="HTTP 429"):
+        client.complete("prompt")

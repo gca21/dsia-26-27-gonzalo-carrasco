@@ -47,6 +47,20 @@ def test_predict_one_returns_type_and_probabilities(model_dir, new_objects):
     assert sum(result["probabilities"].values()) == pytest.approx(1.0)
 
 
+def test_categorical_options_come_from_the_fitted_preprocessor(
+    model_dir, satellites_synthetic
+):
+    predictor = SatellitesPredictor.load(model_dir)
+
+    options = predictor.categorical_options()
+
+    assert set(options) == {"COUNTRY", "SITE", "ORBIT_CLASS", "RCS_SIZE"}
+    assert options["COUNTRY"]
+    assert options["SITE"]
+    assert set(options["COUNTRY"]) <= set(satellites_synthetic["COUNTRY"].dropna())
+    assert set(options["SITE"]) <= set(satellites_synthetic["SITE"].dropna())
+
+
 def test_load_raises_if_model_does_not_exist(tmp_path):
     # Act and assert
     with pytest.raises(PredictionError, match="Model not found"):

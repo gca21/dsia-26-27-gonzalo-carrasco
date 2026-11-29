@@ -3,7 +3,11 @@ from __future__ import annotations
 import pytest
 
 from satellites.ai.client import AIClientError, MockClient
-from satellites.ai.explain import build_prompt, explain_prediction
+from satellites.ai.explain import (
+    build_prompt,
+    explain_prediction,
+    explain_prediction_with_error,
+)
 
 
 @pytest.fixture
@@ -70,3 +74,21 @@ def test_explain_prediction_returns_the_client_text(record, prediction):
 def test_explain_prediction_returns_none_if_client_fails(client, record, prediction):
     # Act and assert
     assert explain_prediction(client, record, prediction) is None
+
+
+def test_explain_prediction_with_error_exposes_provider_failure(record, prediction):
+    explanation, error = explain_prediction_with_error(
+        FailingClient(), record, prediction
+    )
+
+    assert explanation is None
+    assert error == "provider down"
+
+
+def test_explain_prediction_with_error_reports_empty_response(record, prediction):
+    explanation, error = explain_prediction_with_error(
+        EmptyClient(), record, prediction
+    )
+
+    assert explanation is None
+    assert error == "El proveedor empty devolvió una respuesta vacía"

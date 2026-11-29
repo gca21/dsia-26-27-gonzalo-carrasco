@@ -78,6 +78,27 @@ class SatellitesPredictor:
             },
         }
 
+    def categorical_options(self) -> dict[str, list[str]]:
+        """Returns the categories learned by the fitted preprocessing pipeline"""
+
+        try:
+            encoder = (
+                self.model.named_steps["preprocess"]
+                .named_transformers_["cat"]
+                .named_steps["onehot"]
+            )
+            categories = encoder.categories_
+        except (AttributeError, KeyError, IndexError) as error:
+            raise PredictionError(
+                "The model does not expose its fitted categorical preprocessing"
+            ) from error
+        if len(categories) != len(self.builder.CATEGORICAL):
+            raise PredictionError("The model has an unexpected categorical feature schema")
+        return {
+            feature: sorted({str(value) for value in values})
+            for feature, values in zip(self.builder.CATEGORICAL, categories, strict=True)
+        }
+
 
 if __name__ == "__main__":
     root = Path(__file__).resolve().parent.parent

@@ -40,17 +40,25 @@ def build_prompt(record: dict, prediction: dict) -> str:
     )
 
 
-def explain_prediction(client: ModelClient, record: dict, prediction: dict) -> str | None:
-    """Returns the explanation, or None if the AI provider fails.
+def explain_prediction_with_error(
+    client: ModelClient, record: dict, prediction: dict
+) -> tuple[str | None, str | None]:
+    """Returns the explanation and a diagnostic without failing the prediction."""
 
-    The explanation is optional: a provider failure must not break the pipeline.
-    """
     try:
         text = client.complete(build_prompt(record, prediction)).strip()
     except AIClientError as error:
         logger.warning("Explanation skipped: %s", error)
-        return None
+        return None, str(error)
     if not text:
-        logger.warning("Explanation skipped: empty response from %s", client.name)
-        return None
+        message = f"El proveedor {client.name} devolvió una respuesta vacía"
+        logger.warning("Explanation skipped: %s", message)
+        return None, message
+    return text, None
+
+
+def explain_prediction(client: ModelClient, record: dict, prediction: dict) -> str | None:
+    """Returns the explanation, or None if the AI provider fails."""
+
+    text, _ = explain_prediction_with_error(client, record, prediction)
     return text

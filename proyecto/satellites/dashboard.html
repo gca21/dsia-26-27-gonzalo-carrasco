@@ -86,6 +86,38 @@
     .model-stat-label { color: var(--muted); font-size: 11px; }
     .model-stat-value { margin-top: 6px; font-weight: 650; font-size: 17px; }
     .model-stat-value small { color: var(--muted); font-size: 10px; font-weight: 400; }
+    .workbench { margin-top: 16px; }
+    .workbench-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); gap: 23px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px 12px; }
+    .field { display: grid; gap: 6px; min-width: 0; }
+    .field label { color: #b7c8d8; font-size: 11px; }
+    .field input, .field select {
+      width: 100%; min-width: 0; color: var(--text); background: #091726; border: 1px solid var(--line);
+      border-radius: 8px; padding: 9px 10px; outline: none; font-size: 12px;
+    }
+    .field input:focus, .field select:focus { border-color: #4a9b9e; }
+    .field small { color: var(--muted); font-size: 10px; }
+    .field-full { grid-column: 1 / -1; }
+    .explain-option { display: flex; align-items: flex-start; gap: 9px; margin: 15px 0 8px; color: #c3d2df; font-size: 11px; line-height: 1.5; }
+    .explain-option input { margin: 2px 0 0; accent-color: var(--cyan); }
+    .privacy-note { color: var(--muted); font-size: 10px; line-height: 1.5; margin: 0 0 14px; }
+    .predict-button { color: #061818; background: var(--cyan); border-color: var(--cyan); font-weight: 700; }
+    .predict-button:hover { color: #061818; background: #8af2eb; }
+    .predict-button:disabled { opacity: .6; cursor: wait; }
+    .predict-status { min-height: 17px; margin-top: 9px; color: var(--muted); font-size: 11px; }
+    .predict-status.error { color: var(--red); }
+    .predict-status.success { color: var(--cyan); }
+    .demand-result { min-height: 100%; border: 1px solid var(--line); border-radius: 11px; background: rgba(6, 16, 28, .42); padding: 17px; }
+    .prediction-empty { display: grid; min-height: 235px; place-content: center; color: var(--muted); text-align: center; font-size: 12px; line-height: 1.65; }
+    .prediction-result-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+    .result-label { color: var(--muted); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+    .result-type { color: var(--cyan); font-size: 23px; font-weight: 700; margin-top: 6px; }
+    .result-confidence { font-size: 20px; font-weight: 700; white-space: nowrap; }
+    .result-probabilities { display: grid; gap: 12px; }
+    .explanation-box { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; }
+    .explanation-label { color: var(--muted); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+    .explanation-text { color: #c5d5e3; font-size: 12px; line-height: 1.6; margin-top: 7px; }
+    .explanation-warning { color: var(--amber); font-size: 10px; line-height: 1.5; margin-top: 7px; }
     .table-card { margin-top: 16px; overflow: hidden; }
     .table-top { padding: 19px 20px 14px; display: flex; justify-content: space-between; align-items: center; gap: 15px; }
     .filters { display: flex; gap: 8px; }
@@ -117,6 +149,7 @@
     @media (max-width: 900px) {
       .shell { padding: 24px 22px 40px; }
       .columns { grid-template-columns: 1fr; }
+      .workbench-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 650px) {
       .shell { padding: 19px 14px 32px; }
@@ -127,6 +160,7 @@
       .kpi { padding: 15px; min-height: 112px; }
       .kpi-value { font-size: 25px; }
       .section { padding: 16px; }
+      .form-grid { gap: 11px 9px; }
       .table-top { align-items: flex-start; flex-direction: column; padding: 16px; }
       .filters { width: 100%; }
       .filters input { flex: 1; min-width: 0; }
@@ -201,6 +235,39 @@
       </section>
     </div>
 
+    <section class="card section workbench">
+      <div class="section-head">
+        <div><h2>Predicción bajo demanda</h2><div class="section-hint">Introduce datos orbitales y consulta el modelo entrenado al instante</div></div>
+        <span class="model-chip">MODELO LOCAL · SIN REENTRENAR</span>
+      </div>
+      <div class="workbench-grid">
+        <form id="predict-form">
+          <div class="form-grid">
+            <div class="field"><label for="launch-input">Fecha de lanzamiento *</label><input id="launch-input" name="LAUNCH" type="date" value="2020-05-01" required></div>
+            <div class="field"><label for="decay-input">Fecha de reentrada</label><input id="decay-input" name="DECAY" type="date"></div>
+            <div class="field"><label for="perigee-input">Perigeo (km) *</label><input id="perigee-input" name="PERIGEE" type="number" min="0" step="any" value="540" required></div>
+            <div class="field"><label for="apogee-input">Apogeo (km) *</label><input id="apogee-input" name="APOGEE" type="number" min="0" step="any" value="550" required></div>
+            <div class="field"><label for="period-input">Periodo orbital (min)</label><input id="period-input" name="PERIOD" type="number" min="0" step="any" value="95"></div>
+            <div class="field"><label for="inclination-input">Inclinación (grados)</label><input id="inclination-input" name="INCLINATION" type="number" min="0" max="180" step="any" value="53"></div>
+            <div class="field"><label for="country-input">País</label><select id="country-input" name="COUNTRY" data-default="US" disabled><option value="">Cargando categorías…</option></select><small>Categorías aprendidas por el modelo</small></div>
+            <div class="field"><label for="site-input">Lugar de lanzamiento</label><select id="site-input" name="SITE" data-default="AFETR" disabled><option value="">Cargando categorías…</option></select><small>Categorías aprendidas por el modelo</small></div>
+            <div class="field field-full">
+              <label for="rcs-input">Tamaño radar</label>
+              <select id="rcs-input" name="RCS_SIZE"><option value="">Desconocido</option><option value="SMALL" selected>Pequeño</option><option value="MEDIUM">Mediano</option><option value="LARGE">Grande</option></select>
+              <small>El año de lanzamiento y la clase orbital se calculan a partir de estos datos.</small>
+            </div>
+          </div>
+          <label class="explain-option"><input id="explain-input" name="explain" type="checkbox"><span>Generar explicación opcional con el cliente de IA configurado</span></label>
+          <p class="privacy-note">La IA está desactivada por defecto. Si activas la explicación con un proveedor real, se enviarán los datos orbitales al proveedor; no se envían nombre ni NORAD ID.</p>
+          <button class="predict-button" id="predict-submit" type="submit">Clasificar objeto&nbsp; ↗</button>
+          <div class="predict-status" id="predict-status" role="status" aria-live="polite"></div>
+        </form>
+        <div class="demand-result" id="demand-result" aria-live="polite">
+          <div class="prediction-empty">La predicción aparecerá aquí.<br>El modelo clasifica; la IA, si se solicita, solo explica.</div>
+        </div>
+      </div>
+    </section>
+
     <section class="card table-card">
       <div class="table-top">
         <div><h2>Explorador de predicciones</h2><div class="section-hint" id="table-summary">Cargando resultados del backend…</div></div>
@@ -238,8 +305,8 @@
     const percent = value => `${(Number(value || 0) * 100).toFixed(1)}%`;
     const setText = (id, value) => { document.getElementById(id).textContent = value; };
 
-    async function fetchJSON(path) {
-      const response = await fetch(path, { cache: "no-store" });
+    async function fetchJSON(path, options = {}) {
+      const response = await fetch(path, { cache: "no-store", ...options });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || `${path}: HTTP ${response.status}`);
       return data;
@@ -395,7 +462,8 @@
         fetchJSON("/api/health"),
         fetchJSON("/api/metrics"),
         fetchJSON("/api/predictions"),
-        fetchJSON("/api/logs")
+        fetchJSON("/api/logs"),
+        fetchJSON("/api/options")
       ]);
       const errors = [];
       if (results[0].status === "fulfilled") renderHealth(results[0].value);
@@ -417,6 +485,8 @@
         logs.textContent = results[3].value.lines.join("\n") || "El log de esta ejecución está vacío.";
         if (results[3].value.lines.some(line => line.includes("Pipeline finished correctly"))) logs.classList.add("success");
       } else errors.push(results[3].reason.message);
+      if (results[4].status === "fulfilled") renderCategoryOptions(results[4].value.categories);
+      else errors.push(results[4].reason.message);
       if (errors.length) {
         banner.textContent = `No se pudieron cargar algunos datos: ${errors.join(" · ")}`;
         banner.classList.add("visible");
@@ -424,9 +494,134 @@
       setText("updated-at", `Datos consultados: ${new Date().toLocaleTimeString("es-ES")}`);
     }
 
+    function renderCategoryOptions(categories) {
+      for (const field of ["COUNTRY", "SITE"]) {
+        const select = document.getElementById(field === "COUNTRY" ? "country-input" : "site-input");
+        const selected = select.dataset.initialized === "true"
+          ? select.value
+          : select.dataset.default;
+        select.replaceChildren(new Option("Sin especificar", ""));
+        for (const value of categories[field] || []) select.add(new Option(value, value));
+        select.value = categories[field]?.includes(selected) ? selected : "";
+        select.disabled = false;
+        select.dataset.initialized = "true";
+      }
+    }
+
+    function renderDemandPrediction(result) {
+      const container = document.getElementById("demand-result");
+      container.replaceChildren();
+      const prediction = result.prediction;
+      const head = document.createElement("div");
+      head.className = "prediction-result-head";
+      const label = document.createElement("div");
+      const eyebrow = document.createElement("div");
+      eyebrow.className = "result-label";
+      eyebrow.textContent = "Clase predicha · probabilidad máxima";
+      const type = document.createElement("div");
+      type.className = "result-type";
+      type.textContent = prediction.object_type;
+      label.append(eyebrow, type);
+      const confidence = document.createElement("div");
+      confidence.className = "result-confidence";
+      confidence.textContent = percent(prediction.probability);
+      head.append(label, confidence);
+      container.append(head);
+
+      const probabilities = document.createElement("div");
+      probabilities.className = "result-probabilities";
+      const entries = Object.entries(prediction.probabilities)
+        .sort((left, right) => Number(right[1]) - Number(left[1]));
+      for (const [className, probability] of entries) {
+        const group = document.createElement("div");
+        const meta = document.createElement("div");
+        meta.className = "bar-meta";
+        const name = document.createElement("span");
+        name.className = "bar-label";
+        const swatch = document.createElement("span");
+        const color = colors[className] || { color: "#91a5ba" };
+        swatch.className = "swatch";
+        swatch.style.setProperty("--bar-color", color.color);
+        const text = document.createElement("span");
+        text.textContent = className;
+        name.append(swatch, text);
+        const value = document.createElement("span");
+        value.className = "bar-count";
+        value.textContent = percent(probability);
+        meta.append(name, value);
+        const track = document.createElement("div");
+        track.className = "track";
+        const fill = document.createElement("div");
+        fill.className = "fill";
+        fill.style.setProperty("--bar-color", color.color);
+        fill.style.width = `${Math.max(0, Math.min(100, Number(probability) * 100))}%`;
+        track.append(fill);
+        group.append(meta, track);
+        probabilities.append(group);
+      }
+      container.append(probabilities);
+
+      const explanationBox = document.createElement("div");
+      explanationBox.className = "explanation-box";
+      const explanationLabel = document.createElement("div");
+      explanationLabel.className = "explanation-label";
+      explanationLabel.textContent = result.explanation_provider
+        ? `Explicación · ${result.explanation_provider}`
+        : "Explicación IA";
+      explanationBox.append(explanationLabel);
+      const explanationText = document.createElement("div");
+      explanationText.className = result.explanation_error
+        ? "explanation-text explanation-warning"
+        : "explanation-text";
+      explanationText.textContent = result.explanation_error
+        || result.explanation
+        || "No solicitada. Puedes activarla en el formulario para esta predicción.";
+      explanationBox.append(explanationText);
+      if (!result.explanation_error && result.explanation_provider === "mock" && result.explanation) {
+        const note = document.createElement("div");
+        note.className = "explanation-warning";
+        note.textContent = "Respuesta de demostración: el cliente mock no llama a un modelo real.";
+        explanationBox.append(note);
+      }
+      container.append(explanationBox);
+    }
+
+    async function submitPrediction(event) {
+      event.preventDefault();
+      const form = document.getElementById("predict-form");
+      const button = document.getElementById("predict-submit");
+      const status = document.getElementById("predict-status");
+      const payload = Object.fromEntries(new FormData(form).entries());
+      payload.explain = document.getElementById("explain-input").checked;
+      button.disabled = true;
+      status.className = "predict-status";
+      status.textContent = "Validando y consultando el modelo…";
+      try {
+        const result = await fetchJSON("/api/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        renderDemandPrediction(result);
+        status.className = "predict-status success";
+        status.textContent = "Predicción completada. La clase la ha decidido el modelo local.";
+      } catch (error) {
+        status.className = "predict-status error";
+        status.textContent = error.message;
+        const container = document.getElementById("demand-result");
+        const message = document.createElement("div");
+        message.className = "prediction-empty";
+        message.textContent = "No se pudo completar la predicción. Corrige los datos o revisa que el modelo esté disponible.";
+        container.replaceChildren(message);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
     document.getElementById("refresh").addEventListener("click", refreshDashboard);
     document.getElementById("search").addEventListener("input", renderPredictions);
     document.getElementById("type-filter").addEventListener("change", renderPredictions);
+    document.getElementById("predict-form").addEventListener("submit", submitPrediction);
     refreshDashboard();
   </script>
 </body>
