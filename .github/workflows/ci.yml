@@ -5,10 +5,12 @@ on:
     branches:
       - main
       - feature/proyecto-ii
+      - proyecto-iii
   pull_request:
     branches:
       - main
       - feature/proyecto-ii
+      - proyecto-iii
 
 jobs:
   tests:

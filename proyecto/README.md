@@ -2,7 +2,7 @@
 
 Aplicación end-to-end para validar el catálogo SATCAT de Space-Track, entrenar un clasificador scikit-learn y predecir el tipo de objetos cuyo catálogo no lo especifica. El backend expone una API y el dashboard Flask/Jinja la consume por HTTP. Un cliente de IA opcional puede redactar una explicación en español mediante Groq o Hugging Face; nunca decide la clase. El modo `mock` permite ejecutar las pruebas y el pipeline sin llamadas externas.
 
-La demo se puede ejecutar localmente con dos servicios o empaquetar con Docker Compose.
+La demo se puede ejecutar localmente con dos servicios, empaquetar con Docker Compose o desplegar en Render mediante el Blueprint de la raíz del repositorio.
 
 ## Dominio, datos y motivación
 
@@ -85,7 +85,7 @@ En local, las pruebas de integración del pipeline usan `mock` y las pruebas de 
 
 El backend HTTP se limita al transporte y delega los casos de uso en `DashboardService`; los artefactos se leen mediante `FileArtifactRepository`. El dashboard usa Flask y plantillas Jinja, con estilos y comportamiento separados en assets. Su servidor actúa como adaptador HTTP del navegador al backend y no sirve datos estáticos de ejemplo: consulta salud, métricas, predicciones, logs, opciones y predicciones interactivas.
 
-La interfaz ofrece resumen operacional, exploración por nombre/NORAD ID, clase predicha, tipo de catálogo, confianza mínima y disponibilidad de explicación, y exportación CSV de resultados filtrados. Las seis columnas de la tabla son ordenables alternando descendente/ascendente. También permite predicción bajo demanda. País y lugar de lanzamiento se obtienen del vocabulario aprendido; el backend vuelve a validarlos. El cliente tiene timeout, errores de usuario comprensibles y evita mostrar detalles técnicos de errores 5xx.
+La interfaz ofrece resumen operacional, exploración por nombre/NORAD ID, clase predicha, tipo de catálogo, confianza mínima y disponibilidad de explicación, y exportación CSV de resultados filtrados. Las seis columnas de la tabla son ordenables alternando descendente/ascendente. También permite predicción bajo demanda. País y lugar de lanzamiento se obtienen del vocabulario aprendido; el backend vuelve a validarlos. El cliente tiene timeout, errores de usuario comprensibles y evita mostrar detalles técnicos de errores 5xx. El dashboard consulta la API al abrirse, reintenta cada 30 segundos si no está disponible y pasa a actualizarse cada cinco minutos cuando se recupera; no permite lanzar ejecuciones del pipeline.
 
 ```bash
 # Terminal 1: generar/actualizar el modelo y los artefactos
@@ -101,6 +101,25 @@ python -m satellites.dashboard.server --port 8501
 Abre el dashboard en <http://127.0.0.1:8501>. El backend escucha en <http://127.0.0.1:8000>; `GET /` describe sus rutas y `GET /api/health` informa de la salud. Para cambiar el URL del backend configura `SATELLITES_API_URL`. El navegador habla con el dashboard Flask, que consulta la API real sin requerir CORS ni exponer sus detalles internos.
 
 La API ofrece `GET /api/health`, `/api/metrics`, `/api/options`, `/api/predictions`, `/api/logs` y `POST /api/predict`. El endpoint de predicción valida el esquema de entrada, fechas, datos orbitales y vocabulario categórico; deriva año y clase orbital, carga el modelo una vez y no reentrena por consulta. Los fallos de IA se registran en el servidor; la clasificación se devuelve aunque no haya explicación.
+
+## Despliegue en Render
+
+El archivo [`../render.yaml`](../render.yaml) define dos servicios web gratuitos en Frankfurt: la API y el dashboard. El dashboard consume la URL pública de la API porque Render no permite que los servicios gratuitos reciban tráfico por la red privada. Por tanto, los endpoints de la API también serán accesibles públicamente. El blueprint comparte el mismo Dockerfile y mantiene `AI_PROVIDER=mock` por defecto.
+
+El servidor API abre el puerto inmediatamente y ejecuta el pipeline inicial en segundo plano si no encuentra artefactos válidos; mientras está activo, vuelve a ejecutarlo cada día a las **03:00 UTC**. Se reutiliza `satellites.cli`; cada ejecución escribe en un directorio versionado de `/tmp/orbit-watch-data/runs`, publica el resultado solo si las métricas indican `status: ok` y los gates pasan, y cambia `current` de forma atómica. Si falla una ejecución, la versión anterior sigue disponible durante la vida de esa instancia. Tras publicar una nueva versión se invalida la caché del modelo.
+
+El plan gratuito tiene 0,1 CPU y 512 MB de RAM, no admite discos persistentes y detiene los servicios tras 15 minutos sin tráfico. Al detenerse, se pierden los artefactos locales. Por eso el workflow [`wake-render-pipeline.yml`](../.github/workflows/wake-render-pipeline.yml) solicita la API diariamente a las 03:05 UTC para despertarla; si la instancia estaba detenida, el arranque vuelve a ejecutar el pipeline. GitHub puede retrasar las tareas programadas y Render puede reiniciar el servicio, así que esta es una automatización **best effort**, no una garantía de ejecución ni de disponibilidad continua. El entrenamiento de 100 árboles con el catálogo completo puede ser lento o superar los recursos gratuitos; si ocurre, revisa los logs de Render. Para eliminar estas limitaciones harían falta recursos de pago.
+
+Para desplegar:
+
+1. Sube la rama `proyecto-iii` a GitHub y crea un **Blueprint** en Render conectado a este repositorio, usando `render.yaml`.
+2. Al sincronizarlo, introduce `SPACETRACK_USER` y `SPACETRACK_PASS` como secretos de `orbit-watch-api`. No los guardes en el repositorio. La IA permanece en `mock`; si habilitas Groq, añade sus variables solo a la API.
+3. Espera al despliegue y al primer pipeline. La URL pública asignada a `orbit-watch-dashboard` será la URL de la aplicación; guarda también la URL de `orbit-watch-api`.
+4. En la configuración del repositorio GitHub, crea la variable `RENDER_API_URL` con la URL base de `orbit-watch-api` (por ejemplo, `https://orbit-watch-api.onrender.com`). El workflow solo necesita esa URL, no un token.
+5. Para que la tarea `schedule` diaria se ejecute, GitHub requiere que el workflow esté en la rama predeterminada del repositorio. Si `proyecto-iii` no es la rama predeterminada, integra allí `wake-render-pipeline.yml` o cambia la rama predeterminada. También puedes probarlo manualmente con **Actions → Wake Render API for daily pipeline → Run workflow**.
+6. Comprueba el estado y las métricas desde el dashboard y revisa los logs de `orbit-watch-api` para ver `Pipeline finished correctly`. En un arranque en frío, la API puede tardar mientras descarga y procesa el catálogo.
+
+El Blueprint no crea los servicios hasta conectarlo desde tu cuenta de Render. Consulta las [limitaciones oficiales del plan gratuito](https://render.com/docs/free), especialmente el sistema de archivos efímero y el apagado por inactividad.
 
 ### Ejecutar con Docker Compose
 
@@ -130,7 +149,7 @@ proyecto/
 │   ├── dashboard/          # Flask/Jinja, cliente API y puerto de dashboard
 │   │   ├── templates/      # Interfaz web
 │   │   └── assets/         # CSS y JavaScript del navegador
-│   ├── infrastructure/     # Adaptador de lectura de artefactos
+│   ├── infrastructure/     # Artefactos versionados y scheduler
 │   ├── presentation/       # Servidor API y transporte HTTP
 │   ├── ai/                 # Clientes mock/HF/Groq y explicación
 │   ├── pipeline.py         # Compatibilidad con la ruta de importación anterior
@@ -150,6 +169,8 @@ proyecto/
 **Dirección de dependencias:** el dashboard recibe un puerto HTTP, y Flask adapta las interacciones del navegador a ese cliente; la API traduce HTTP a casos de uso. El pipeline de aplicación recibe fábricas para repositorio, validador y predictor, además de interfaces para entrenamiento y explicación. La CLI y los servidores componen las implementaciones concretas. CLI, API y dashboard son puntos de entrada separados.
 
 **SOLID aplicado:** responsabilidades separadas (orquestación, validación, entrenamiento, inferencia, persistencia, transporte y UI); extensibilidad mediante protocolos e inyección de dependencias; sustitución de repositorios, validadores, predictores y clientes con dobles en pruebas; e interfaces pequeñas. Las capas de aplicación no dependen de Flask ni del servidor HTTP.
+
+**CI:** GitHub Actions ejecuta la suite con cobertura en cada push y pull request hacia `main`, `feature/proyecto-ii` y `proyecto-iii`. El workflow instala el proyecto desde `pyproject.toml` y exige al menos un 60 % de cobertura.
 
 ## Uso de IA
 
