@@ -6,6 +6,7 @@ import os
 from collections.abc import Callable
 from typing import Any
 
+import requests
 from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, render_template, request
 from waitress import serve
@@ -18,7 +19,10 @@ logger = logging.getLogger(__name__)
 MAX_REQUEST_BYTES = 16_384
 
 
-def create_app(backend: DashboardBackend | None = None) -> Flask:
+def create_app(
+    backend: DashboardBackend | None = None,
+    api_proxy_url: str | None = None,
+) -> Flask:
     app = Flask(__name__, static_folder="assets")
     app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
     dashboard_backend = backend if backend is not None else DashboardAPIClient(
@@ -43,6 +47,39 @@ def create_app(backend: DashboardBackend | None = None) -> Flask:
             view_func=_proxy(operation),
             methods=["GET"],
         )
+
+    if api_proxy_url is not None:
+        @app.route("/api/<path:path>", methods=["GET", "POST"])
+        def public_api_proxy(path: str) -> Response | tuple[Response, int]:
+            headers = (
+                {"Content-Type": request.content_type}
+                if request.content_type
+                else {}
+            )
+            try:
+                upstream = requests.request(
+                    request.method,
+                    f"{api_proxy_url.rstrip('/')}/api/{path}",
+                    data=request.get_data() if request.method == "POST" else None,
+                    headers=headers,
+                    timeout=5,
+                )
+            except requests.RequestException as error:
+                logger.warning("Public API proxy failed (%s): %s", request.path, error)
+                return (
+                    jsonify({"error": "La API no está disponible temporalmente."}),
+                    502,
+                )
+
+            response_headers = {"Cache-Control": "no-store"}
+            content_type = upstream.headers.get("Content-Type")
+            if content_type:
+                response_headers["Content-Type"] = content_type
+            return Response(
+                upstream.content,
+                status=upstream.status_code,
+                headers=response_headers,
+            )
 
     @app.post("/dashboard-api/predict")
     def predict():

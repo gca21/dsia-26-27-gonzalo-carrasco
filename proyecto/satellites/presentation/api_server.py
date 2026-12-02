@@ -178,7 +178,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument(
         "--schedule-time-utc",
-        type=_parse_schedule_time,
+        type=parse_schedule_time,
         default=time(3, 0),
         metavar="HH:MM",
         help="Daily pipeline time in UTC (default: 03:00)",
@@ -186,7 +186,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _parse_schedule_time(value: str) -> time:
+def parse_schedule_time(value: str) -> time:
     try:
         parsed = time.fromisoformat(value)
     except ValueError as error:

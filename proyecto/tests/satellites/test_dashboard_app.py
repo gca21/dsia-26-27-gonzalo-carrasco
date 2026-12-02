@@ -13,7 +13,10 @@ def test_flask_dashboard_renders_assets_and_consumes_the_real_backend(
         "get_prediction_options",
         lambda _server: {"COUNTRY": ["US"], "SITE": ["AFETR"]},
     )
-    app = create_app(DashboardAPIClient(dashboard_server))
+    app = create_app(
+        DashboardAPIClient(dashboard_server),
+        api_proxy_url=dashboard_server,
+    )
     app.testing = True
 
     with app.test_client() as client:
@@ -26,6 +29,7 @@ def test_flask_dashboard_renders_assets_and_consumes_the_real_backend(
         predictions = client.get("/dashboard-api/predictions")
         options = client.get("/dashboard-api/options")
         logs = client.get("/dashboard-api/logs")
+        public_health = client.get("/api/health")
 
     assert page.status_code == 200
     assert b"Centro de operaciones" in page.data
@@ -43,10 +47,46 @@ def test_flask_dashboard_renders_assets_and_consumes_the_real_backend(
     assert b"explanation-filter" in page.data
     assert page.data.count(b'data-sort-column=') == 6
     assert health.json["status"] == "ok"
+    assert public_health.json["status"] == "ok"
     assert metrics.json["model"]["f1_macro"] == 0.8
     assert predictions.json[0]["SATNAME"] == "Demo"
     assert options.json == {"COUNTRY": ["US"], "SITE": ["AFETR"]}
     assert logs.json == ["Pipeline finished correctly"]
+
+
+def test_public_api_proxy_forwards_responses_and_validation_errors(dashboard_server):
+    app = create_app(
+        DashboardAPIClient(dashboard_server),
+        api_proxy_url=dashboard_server,
+    )
+
+    with app.test_client() as client:
+        response = client.get("/api/metrics")
+        invalid_prediction = client.post(
+            "/api/predict",
+            json={
+                "LAUNCH": "2020-05-01",
+                "APOGEE": 500,
+                "PERIGEE": 600,
+                "OBJECT_TYPE": "PAYLOAD",
+            },
+        )
+
+    assert response.status_code == 200
+    assert response.json["model"]["f1_macro"] == 0.8
+    assert response.headers["Cache-Control"] == "no-store"
+    assert invalid_prediction.status_code == 400
+    assert "Campos no admitidos: OBJECT_TYPE" in invalid_prediction.json["error"]
+
+
+def test_public_api_proxy_reports_an_unavailable_internal_api():
+    app = create_app(api_proxy_url="http://127.0.0.1:1")
+
+    with app.test_client() as client:
+        response = client.get("/api/health")
+
+    assert response.status_code == 502
+    assert response.json["error"] == "La API no está disponible temporalmente."
 
 
 def test_dashboard_resolves_private_api_host_and_render_port(monkeypatch):

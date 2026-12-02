@@ -10,6 +10,7 @@ import pytest
 from satellites.ai.client import AIClientError
 from satellites.config import Settings
 from satellites.presentation.api_server import parse_args
+from satellites.presentation.combined_server import parse_args as parse_combined_args
 from satellites.web import DashboardServer
 
 
@@ -76,6 +77,14 @@ def test_api_port_uses_render_port_environment_variable(monkeypatch):
     monkeypatch.setenv("PORT", "10000")
 
     args = parse_args([])
+
+    assert args.port == 10000
+
+
+def test_combined_server_uses_render_port_environment_variable(monkeypatch):
+    monkeypatch.setenv("PORT", "10000")
+
+    args = parse_combined_args([])
 
     assert args.port == 10000
 
