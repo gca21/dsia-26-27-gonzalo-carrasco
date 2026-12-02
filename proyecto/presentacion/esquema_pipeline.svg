@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title description">
+  <title id="title">Pipeline end-to-end de Orbit Watch</title>
+  <desc id="description">Flujo desde el catálogo SATCAT, validación y entrenamiento scikit-learn hasta predicciones, explicaciones opcionales, artefactos, API y dashboard.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#071624"/>
+      <stop offset="1" stop-color="#0b2031"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#39d6c1"/>
+      <stop offset="1" stop-color="#85eee0"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M1,1 L11,6 L1,11 Z" fill="#4dd9c7"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "Segoe UI", Arial, sans-serif; fill: #eef6fb; }
+      .eyebrow { font-size: 15px; font-weight: 700; letter-spacing: 3px; fill: #63e3d2; }
+      .title { font-size: 38px; font-weight: 750; }
+      .subtitle { font-size: 18px; fill: #a9bdcc; }
+      .card { fill: #102538; stroke: #284255; stroke-width: 1.5; }
+      .card-title { font-size: 20px; font-weight: 700; }
+      .step { font-size: 13px; font-weight: 800; letter-spacing: 2px; fill: #65e5d4; }
+      .body { font-size: 16px; fill: #bed0dc; }
+      .small { font-size: 14px; fill: #9db4c4; }
+      .metric { font-size: 22px; font-weight: 750; fill: #f3fbff; }
+      .tag { font-size: 12px; font-weight: 800; letter-spacing: 1.3px; }
+      .line { fill: none; stroke: #4dd9c7; stroke-width: 3; marker-end: url(#arrow); }
+      .optional { fill: #2a241b; stroke: #9d713b; stroke-width: 1.5; }
+      .optional-step { font-size: 13px; font-weight: 800; letter-spacing: 2px; fill: #ffcb73; }
+      .optional-line { fill: none; stroke: #ffbf5d; stroke-width: 2.5; stroke-dasharray: 8 7; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#background)"/>
+  <circle cx="1500" cy="85" r="220" fill="#18374a" opacity=".18"/>
+  <circle cx="105" cy="860" r="250" fill="#163a45" opacity=".13"/>
+
+  <text x="64" y="58" class="eyebrow">ORBIT WATCH · PROYECTO III</text>
+  <text x="64" y="111" class="title">Del SATCAT al dashboard: un flujo E2E verificable</text>
+  <text x="64" y="146" class="subtitle">El modelo local decide la clase; la IA solo redacta una explicación opcional.</text>
+
+  <g transform="translate(1370 50)">
+    <rect width="166" height="34" rx="17" fill="#123d43" stroke="#286d69"/>
+    <circle cx="18" cy="17" r="5" fill="#62e5d2"/>
+    <text x="34" y="22" class="tag" fill="#9cf2e6">PIPELINE REAL</text>
+  </g>
+
+  <!-- Main pipeline -->
+  <g>
+    <rect x="58" y="210" width="260" height="266" rx="18" class="card"/>
+    <rect x="58" y="210" width="260" height="5" rx="3" fill="url(#accent)"/>
+    <text x="82" y="249" class="step">01 · ORIGEN</text>
+    <text x="82" y="287" class="card-title">Catálogo SATCAT</text>
+    <text x="82" y="324" class="body">Space-Track o CSV local</text>
+    <text x="82" y="354" class="body">NORAD · órbita · lanzamiento</text>
+    <rect x="82" y="393" width="211" height="49" rx="12" fill="#142f43"/>
+    <text x="99" y="425" class="metric">71.305 registros¹</text>
+  </g>
+
+  <path d="M322 342 H352" class="line"/>
+
+  <g>
+    <rect x="360" y="210" width="260" height="266" rx="18" class="card"/>
+    <rect x="360" y="210" width="260" height="5" rx="3" fill="url(#accent)"/>
+    <text x="384" y="249" class="step">02 · CALIDAD</text>
+    <text x="384" y="287" class="card-title">Validar y preparar</text>
+    <text x="384" y="324" class="body">Tipos, fechas y rangos</text>
+    <text x="384" y="354" class="body">Dupes · perigeo/apogeo</text>
+    <rect x="384" y="393" width="211" height="49" rx="12" fill="#143a3b"/>
+    <text x="401" y="425" class="metric">97,0% válidos</text>
+    <text x="384" y="462" class="small">Gate: errores &lt; 10%</text>
+  </g>
+
+  <path d="M624 342 H654" class="line"/>
+
+  <g>
+    <rect x="662" y="210" width="260" height="266" rx="18" class="card"/>
+    <rect x="662" y="210" width="260" height="5" rx="3" fill="url(#accent)"/>
+    <text x="686" y="249" class="step">03 · ENTRENAR</text>
+    <text x="686" y="287" class="card-title">scikit-learn</text>
+    <text x="686" y="324" class="body">Imputar · escalar · one-hot</text>
+    <text x="686" y="354" class="body">Random Forest · 100 árboles</text>
+    <rect x="686" y="393" width="211" height="49" rx="12" fill="#143a3b"/>
+    <text x="703" y="425" class="metric">F1 macro 0,858</text>
+    <text x="686" y="462" class="small">Gate ≥ 0,50 · baseline 0,221</text>
+  </g>
+
+  <path d="M926 342 H956" class="line"/>
+
+  <g>
+    <rect x="964" y="210" width="260" height="266" rx="18" class="card"/>
+    <rect x="964" y="210" width="260" height="5" rx="3" fill="url(#accent)"/>
+    <text x="988" y="249" class="step">04 · INFERIR</text>
+    <text x="988" y="287" class="card-title">UNKNOWN / TBA</text>
+    <text x="988" y="324" class="body">Clasificar sin reentrenar</text>
+    <text x="988" y="354" class="body">Probabilidad por clase</text>
+    <rect x="988" y="393" width="211" height="49" rx="12" fill="#172f47"/>
+    <text x="1005" y="425" class="metric">478 predicciones</text>
+    <text x="988" y="462" class="small">PAYLOAD · DEBRIS · ROCKET BODY</text>
+  </g>
+
+  <path d="M1228 342 H1258" class="optional-line"/>
+
+  <g>
+    <rect x="1266" y="210" width="276" height="266" rx="18" class="optional"/>
+    <rect x="1266" y="210" width="276" height="5" rx="3" fill="#ffbf5d"/>
+    <text x="1290" y="249" class="optional-step">05 · OPCIONAL</text>
+    <text x="1290" y="287" class="card-title">Explicar con IA</text>
+    <text x="1290" y="324" class="body">Groq directo / modo mock</text>
+    <text x="1290" y="354" class="body">Explica el resultado; no decide</text>
+    <rect x="1290" y="393" width="228" height="49" rx="12" fill="#3a3021"/>
+    <text x="1307" y="425" class="metric">3 explicaciones¹</text>
+    <text x="1290" y="462" class="small">El fallo no elimina la predicción</text>
+  </g>
+
+  <!-- Artifact and serving layer -->
+  <path d="M1404 484 V536 H485 V565" class="optional-line"/>
+  <path d="M1094 484 V530 H485 V565" class="line" opacity=".75"/>
+
+  <g>
+    <rect x="200" y="570" width="570" height="192" rx="18" class="card"/>
+    <text x="230" y="609" class="step">ARTEFACTOS REPRODUCIBLES</text>
+    <text x="230" y="650" class="card-title">Una ejecución, salidas verificables</text>
+    <text x="230" y="689" class="body">clean / invalid CSV · model.joblib · metadata.json</text>
+    <text x="230" y="721" class="body">metrics.json · predictions.csv · run.log</text>
+  </g>
+
+  <path d="M774 666 H824" class="line"/>
+
+  <g>
+    <rect x="832" y="570" width="300" height="192" rx="18" class="card"/>
+    <text x="862" y="609" class="step">SERVICIO HTTP</text>
+    <text x="862" y="650" class="card-title">API local</text>
+    <text x="862" y="689" class="body">GET /health · /metrics · /options</text>
+    <text x="862" y="721" class="body">POST /predict · modelo ya entrenado</text>
+  </g>
+
+  <path d="M1136 666 H1186" class="line"/>
+
+  <g>
+    <rect x="1194" y="570" width="348" height="192" rx="18" class="card"/>
+    <text x="1224" y="609" class="step">PRODUCTO + OPERACIÓN</text>
+    <text x="1224" y="650" class="card-title">Dashboard web</text>
+    <text x="1224" y="689" class="body">Salud · métricas · logs · resultados</text>
+    <text x="1224" y="721" class="body">Formulario · categorías aprendidas</text>
+  </g>
+
+  <rect x="58" y="803" width="1484" height="1" fill="#294355"/>
+  <text x="64" y="842" class="small">Split agrupado por evento de lanzamiento (LAUNCH + SITE) para reducir fuga entre fragmentos del mismo evento.</text>
+  <text x="64" y="872" class="small">¹ Métricas de la ejecución registrada en output/metrics.json · 12 nov 2026. Predicción y explicación mantienen responsabilidades separadas.</text>
+</svg>
