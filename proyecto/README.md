@@ -116,20 +116,8 @@ El archivo [`../render.yaml`](../render.yaml) define **un único Web Service gra
 
 El servicio abre el puerto público inmediatamente y ejecuta el pipeline inicial en segundo plano si no encuentra artefactos válidos; mientras está activo, vuelve a ejecutarlo cada día a las **03:00 UTC**. Se reutiliza `satellites.cli`; cada ejecución escribe en un directorio versionado de `/tmp/orbit-watch-data/runs`, publica el resultado solo si las métricas indican `status: ok` y los gates pasan, y cambia `current` de forma atómica. Si falla una ejecución, la versión anterior sigue disponible durante la vida de esa instancia. Tras publicar una nueva versión se invalida la caché del modelo.
 
-El plan gratuito tiene 0,1 CPU y 512 MB de RAM, no admite discos persistentes y detiene el servicio tras 15 minutos sin tráfico. Al detenerse, se pierden los artefactos locales. Por eso el workflow [`wake-render-pipeline.yml`](../.github/workflows/wake-render-pipeline.yml) solicita `/api/health` diariamente a las 03:05 UTC para despertarlo; si la instancia estaba detenida, el arranque vuelve a ejecutar el pipeline. GitHub puede retrasar las tareas programadas y Render puede reiniciar el servicio, así que esta es una automatización **best effort**, no una garantía de ejecución ni de disponibilidad continua. El entrenamiento de 100 árboles con el catálogo completo puede ser lento o superar los recursos gratuitos; si ocurre, revisa los logs de Render. Para eliminar estas limitaciones harían falta recursos de pago.
+El plan gratuito tiene 0,1 CPU y 512 MB de RAM, no admite discos persistentes y detiene el servicio tras 15 minutos sin tráfico. Al detenerse, se pierden los artefactos locales. Por eso el workflow [`wake-render-pipeline.yml`](../.github/workflows/wake-render-pipeline.yml) solicita `/api/health` diariamente a las 03:05 UTC para despertarlo; si la instancia estaba detenida, el arranque vuelve a ejecutar el pipeline. GitHub puede retrasar las tareas programadas y Render puede reiniciar el servicio, así que esta es una automatización **best effort**, no una garantía de ejecución ni de disponibilidad continua. El entrenamiento de 100 árboles con el catálogo completo puede ser lento o superar los recursos gratuitos.
 
-En la pantalla de creación manual de Render, configura un **Web Service** con:
-
-1. **Name:** `orbit-watch`; **Branch:** `proyecto-iii`; **Region:** Frankfurt; **Root Directory:** `proyecto`.
-2. **Build Command:** `pip install .`
-3. **Start Command:** `python -m satellites.presentation.combined_server --host 0.0.0.0 --data-dir /tmp/orbit-watch-data --schedule-time-utc 03:00`
-4. Selecciona **Free**. Añade estas variables de entorno: `AI_PROVIDER=groq`, `GROQ_MODEL=openai/gpt-oss-120b`, `GROQ_API_KEY` (tu clave nueva), `SPACETRACK_USER` y `SPACETRACK_PASS` (credenciales nuevas). Introduce secretos solo en el panel de Render, nunca en Git.
-5. Espera al despliegue y al primer pipeline. La misma URL pública sirve el dashboard en `/` y el backend en `/api/health`, `/api/metrics`, `/api/predictions` y demás rutas API.
-6. En la configuración del repositorio GitHub, crea la variable `RENDER_API_URL` con la URL base de este Web Service (por ejemplo, `https://orbit-watch.onrender.com`). El workflow solo necesita esa URL, no un token.
-7. Para que la tarea `schedule` diaria se ejecute, GitHub requiere que el workflow esté en la rama predeterminada del repositorio. Si `proyecto-iii` no es la rama predeterminada, integra allí `wake-render-pipeline.yml` o cambia la rama predeterminada. También puedes probarlo manualmente con **Actions → Wake Orbit Watch for daily pipeline → Run workflow**.
-8. Comprueba el dashboard y revisa los logs del único servicio para ver `Pipeline finished correctly`. En un arranque en frío, el servicio puede tardar mientras descarga y procesa el catálogo.
-
-Consulta las [limitaciones oficiales del plan gratuito](https://render.com/docs/free), especialmente el sistema de archivos efímero y el apagado por inactividad.
 
 ### Ejecutar con Docker Compose
 
