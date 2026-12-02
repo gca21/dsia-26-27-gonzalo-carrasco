@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: orbit-watch-api
+    runtime: docker
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./proyecto/Dockerfile
+    dockerContext: ./proyecto
+    dockerCommand: python -m satellites.web --host 0.0.0.0 --schedule-pipeline --data-dir /tmp/orbit-watch-data --schedule-time-utc 03:00
+    healthCheckPath: /
+    envVars:
+      - key: AI_PROVIDER
+        value: mock
+      - key: SPACETRACK_USER
+        sync: false
+      - key: SPACETRACK_PASS
+        sync: false
+
+  - type: web
+    name: orbit-watch-dashboard
+    runtime: docker
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./proyecto/Dockerfile
+    dockerContext: ./proyecto
+    dockerCommand: python -m satellites.dashboard.server --host 0.0.0.0
+    healthCheckPath: /
+    envVars:
+      - key: SATELLITES_API_URL
+        fromService:
+          name: orbit-watch-api
+          type: web
+          property: url

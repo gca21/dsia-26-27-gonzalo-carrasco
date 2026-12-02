@@ -1,0 +1,31 @@
+name: Wake Render API for daily pipeline
+
+on:
+  schedule:
+    - cron: "5 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  wake-api:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake the API and wait for its pipeline
+        env:
+          RENDER_API_URL: ${{ vars.RENDER_API_URL }}
+        run: |
+          if [ -z "$RENDER_API_URL" ]; then
+            echo "Set the repository variable RENDER_API_URL to the Render API URL."
+            exit 1
+          fi
+
+          for attempt in $(seq 1 30); do
+            if response=$(curl --fail --silent --show-error --max-time 30 \
+              "${RENDER_API_URL%/}/api/health") \
+              && printf '%s' "$response" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"'; then
+              exit 0
+            fi
+            sleep 30
+          done
+
+          echo "The Render API did not become healthy before the retry limit."
+          exit 1

@@ -21,8 +21,8 @@ MAX_REQUEST_BYTES = 16_384
 def create_app(backend: DashboardBackend | None = None) -> Flask:
     app = Flask(__name__, static_folder="assets")
     app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
-    dashboard_backend = backend or DashboardAPIClient(
-        os.getenv("SATELLITES_API_URL", "http://127.0.0.1:8000")
+    dashboard_backend = backend if backend is not None else DashboardAPIClient(
+        _api_base_url()
     )
 
     @app.get("/")
@@ -75,8 +75,19 @@ def _proxy(operation: Callable[[], Any]) -> Callable[[], Response | tuple[Respon
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Serve the Orbit Watch web dashboard")
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8501)
+    parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8501")))
     return parser.parse_args(argv)
+
+
+def _api_base_url() -> str:
+    configured_url = os.getenv("SATELLITES_API_URL")
+    if configured_url:
+        return configured_url
+    host = os.getenv("SATELLITES_API_HOST")
+    if host:
+        port = os.getenv("SATELLITES_API_PORT", "8000")
+        return f"http://{host}:{port}"
+    return "http://127.0.0.1:8000"
 
 
 def main(argv: list[str] | None = None) -> None:
