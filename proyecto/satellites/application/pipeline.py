@@ -127,8 +127,16 @@ class SatellitesPipeline:
         """Classifies the objects the catalog does not know,
         which are not used for training, and explains the most confident ones"""
 
+        columns = [
+            "NORAD_CAT_ID", "SATNAME", "OBJECT_TYPE",
+            "PREDICTED_TYPE", "PROBABILITY", "EXPLANATION",
+        ]
         unclassified = valid[~valid["OBJECT_TYPE"].isin(self.trainer.TARGET_CLASSES)]
         if unclassified.empty:
+            pd.DataFrame(columns=columns).to_csv(
+                self.config.output_dir / self.PREDICTIONS_FILE,
+                index=False,
+            )
             logger.info("There are no unclassified objects to predict")
             return {"objects": 0, "explained": 0, "by_type": {}}
 
@@ -144,10 +152,6 @@ class SatellitesPipeline:
                 self.client, record, prediction
             )
 
-        columns = [
-            "NORAD_CAT_ID", "SATNAME", "OBJECT_TYPE",
-            "PREDICTED_TYPE", "PROBABILITY", "EXPLANATION",
-        ]
         result[columns].to_csv(self.config.output_dir / self.PREDICTIONS_FILE, index=False)
         return {
             "objects": len(result),

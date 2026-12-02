@@ -88,6 +88,30 @@ def test_pipeline_classifies_unknown_objects_and_explains_the_top(raw_csv, train
     assert metrics["predictions"]["explained"] == 2
 
 
+def test_pipeline_writes_empty_predictions_when_catalog_has_no_unknown_objects(
+    raw_csv, trainer, tmp_path
+):
+    catalog = pd.read_csv(raw_csv)
+    catalog.loc[catalog["OBJECT_TYPE"] == "UNKNOWN", "OBJECT_TYPE"] = "PAYLOAD"
+    catalog.to_csv(raw_csv, index=False)
+    output_dir = tmp_path / "output"
+    pipeline = make_pipeline(raw_csv, output_dir, trainer, min_f1=0.0)
+
+    metrics = pipeline.run()
+    predictions = pd.read_csv(output_dir / "predictions.csv")
+
+    assert predictions.empty
+    assert list(predictions.columns) == [
+        "NORAD_CAT_ID",
+        "SATNAME",
+        "OBJECT_TYPE",
+        "PREDICTED_TYPE",
+        "PROBABILITY",
+        "EXPLANATION",
+    ]
+    assert metrics["predictions"] == {"objects": 0, "explained": 0, "by_type": {}}
+
+
 def test_pipeline_data_gate_stops_before_training(raw_csv, trainer, tmp_path):
     # Arrange
     broken = pd.read_csv(raw_csv)

@@ -9,6 +9,7 @@ import pytest
 
 from satellites.ai.client import AIClientError
 from satellites.config import Settings
+from satellites.presentation.api_server import parse_args
 from satellites.web import DashboardServer
 
 
@@ -54,6 +55,36 @@ def test_dashboard_reports_missing_artifacts(tmp_path):
         empty_server.shutdown()
         thread.join()
         empty_server.server_close()
+
+
+def test_api_schedule_arguments_use_a_daily_utc_time(tmp_path):
+    args = parse_args([
+        "--schedule-pipeline",
+        "--data-dir",
+        str(tmp_path),
+        "--schedule-time-utc",
+        "04:15",
+    ])
+
+    assert args.schedule_pipeline is True
+    assert args.data_dir == tmp_path
+    assert args.schedule_time_utc.hour == 4
+    assert args.schedule_time_utc.minute == 15
+
+
+def test_api_port_uses_render_port_environment_variable(monkeypatch):
+    monkeypatch.setenv("PORT", "10000")
+
+    args = parse_args([])
+
+    assert args.port == 10000
+
+
+def test_api_schedule_rejects_invalid_time():
+    with pytest.raises(SystemExit) as error:
+        parse_args(["--schedule-time-utc", "25:00"])
+
+    assert error.value.code == 2
 
 
 def test_on_demand_prediction_uses_validated_features_and_optional_ai(
