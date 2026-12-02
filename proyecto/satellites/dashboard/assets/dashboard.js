@@ -1,13 +1,15 @@
-const state = { health: null, metrics: null, predictions: [], filtered: [], options: {} };
+import {
+  createClassChip,
+  createEmptyRow,
+  createPredictionExplorer,
+  createProbabilityDisplay,
+} from "./prediction-explorer.js";
+
+const state = { health: null, metrics: null, predictions: [], options: {} };
 const byId = (id) => document.getElementById(id);
 const numberFormat = new Intl.NumberFormat("es-ES");
 const percentFormat = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
-const displayNames = {
-  "PAYLOAD": "PAYLOAD",
-  "ROCKET BODY": "ROCKET BODY",
-  "DEBRIS": "DEBRIS",
-};
-
+const explorer = createPredictionExplorer();
 function text(id, value) {
   byId(id).textContent = value;
 }
@@ -20,15 +22,6 @@ function percent(value) {
 function safeRatio(value) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 0;
-}
-
-function classChip(label) {
-  const chip = document.createElement("span");
-  chip.className = "class-chip";
-  if (label === "DEBRIS") chip.classList.add("debris");
-  if (label === "ROCKET BODY") chip.classList.add("rocket");
-  chip.textContent = displayNames[label] || label || "Sin clase";
-  return chip;
 }
 
 async function request(path, options = {}) {
@@ -79,7 +72,8 @@ async function refreshDashboard() {
   }
   if (predictions.status === "fulfilled") {
     state.predictions = Array.isArray(predictions.value) ? predictions.value : [];
-    renderPredictions();
+    renderRecent(state.predictions);
+    explorer.setPredictions(state.predictions);
   } else {
     errors.push(predictions.reason.message);
   }
@@ -220,7 +214,7 @@ function renderRecent(items) {
   body.replaceChildren();
   const recent = [...items].sort((a, b) => Number(b.PROBABILITY) - Number(a.PROBABILITY)).slice(0, 5);
   if (!recent.length) {
-    body.append(emptyRow(3, "No hay predicciones en la última ejecución."));
+    body.append(createEmptyRow(3, "No hay predicciones en la última ejecución."));
     return;
   }
   for (const item of recent) {
@@ -234,108 +228,13 @@ function renderRecent(items) {
     id.textContent = item.NORAD_CAT_ID ?? "—";
     objectCell.append(name, id);
     const classCell = document.createElement("td");
-    classCell.append(classChip(item.PREDICTED_TYPE));
+    classCell.append(createClassChip(item.PREDICTED_TYPE));
     const probability = document.createElement("td");
     probability.className = "probability-cell";
-    probability.append(probabilityDisplay(item.PROBABILITY));
+    probability.append(createProbabilityDisplay(item.PROBABILITY));
     row.append(objectCell, classCell, probability);
     body.append(row);
   }
-}
-
-function emptyRow(columns, message) {
-  const row = document.createElement("tr");
-  const cell = document.createElement("td");
-  cell.colSpan = columns;
-  cell.className = "empty-cell";
-  cell.textContent = message;
-  row.append(cell);
-  return row;
-}
-
-function probabilityDisplay(value) {
-  const ratio = safeRatio(value);
-  const wrapper = document.createElement("span");
-  wrapper.className = "probability-line";
-  const track = document.createElement("span");
-  track.className = "bar-track";
-  const fill = document.createElement("span");
-  fill.className = "bar-fill";
-  fill.style.display = "block";
-  fill.style.width = `${ratio * 100}%`;
-  track.append(fill);
-  const label = document.createElement("strong");
-  label.textContent = percent(value);
-  wrapper.append(track, label);
-  return wrapper;
-}
-
-function renderPredictions() {
-  const classes = [...new Set(state.predictions.map((item) => item.PREDICTED_TYPE).filter(Boolean))].sort();
-  const classFilter = byId("class-filter");
-  const previous = classFilter.value;
-  classFilter.replaceChildren(new Option("Todas las clases", ""));
-  for (const value of classes) classFilter.add(new Option(value, value));
-  if (classes.includes(previous)) classFilter.value = previous;
-  renderRecent(state.predictions);
-  filterPredictions();
-}
-
-function filterPredictions() {
-  const query = byId("search-input").value.trim().toLocaleLowerCase("es");
-  const selectedClass = byId("class-filter").value;
-  const minimum = Number(byId("confidence-filter").value) / 100;
-  byId("confidence-value").textContent = `${Math.round(minimum * 100)}%`;
-  state.filtered = state.predictions
-    .filter((item) => {
-      const searchable = `${item.SATNAME || ""} ${item.NORAD_CAT_ID ?? ""}`.toLocaleLowerCase("es");
-      return (!query || searchable.includes(query))
-        && (!selectedClass || item.PREDICTED_TYPE === selectedClass)
-        && safeRatio(item.PROBABILITY) >= minimum;
-    })
-    .sort((a, b) => Number(b.PROBABILITY) - Number(a.PROBABILITY));
-  const body = byId("explorer-table-body");
-  body.replaceChildren();
-  for (const item of state.filtered) {
-    const row = document.createElement("tr");
-    for (const value of [item.NORAD_CAT_ID ?? "—", item.SATNAME || "Sin nombre", item.OBJECT_TYPE || "—"]) {
-      const cell = document.createElement("td");
-      cell.textContent = value;
-      row.append(cell);
-    }
-    const prediction = document.createElement("td");
-    prediction.append(classChip(item.PREDICTED_TYPE));
-    const probability = document.createElement("td");
-    probability.className = "probability-cell";
-    probability.append(probabilityDisplay(item.PROBABILITY));
-    const explanation = document.createElement("td");
-    explanation.className = "explanation-cell";
-    explanation.title = item.EXPLANATION || "";
-    explanation.textContent = item.EXPLANATION || "—";
-    row.append(prediction, probability, explanation);
-    body.append(row);
-  }
-  if (!state.filtered.length) body.append(emptyRow(6, ""));
-  byId("empty-results").hidden = state.filtered.length > 0;
-  text("results-count", `${numberFormat.format(state.filtered.length)} de ${numberFormat.format(state.predictions.length)} objetos`);
-  byId("export-button").disabled = !state.filtered.length;
-}
-
-function exportCsv() {
-  if (!state.filtered.length) return;
-  const columns = ["NORAD_CAT_ID", "SATNAME", "OBJECT_TYPE", "PREDICTED_TYPE", "PROBABILITY", "EXPLANATION"];
-  const quote = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-  const lines = [columns.map(quote).join(",")];
-  for (const item of state.filtered) lines.push(columns.map((key) => quote(item[key])).join(","));
-  const blob = new Blob(["\uFEFF", lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
-  const link = document.createElement("a");
-  const url = URL.createObjectURL(blob);
-  link.href = url;
-  link.download = "orbit-watch-predicciones.csv";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function setView(name) {
@@ -429,16 +328,6 @@ document.querySelectorAll("[data-view]").forEach((button) => {
   button.addEventListener("click", () => setView(button.dataset.view));
 });
 byId("refresh-button").addEventListener("click", refreshDashboard);
-byId("search-input").addEventListener("input", filterPredictions);
-byId("class-filter").addEventListener("change", filterPredictions);
-byId("confidence-filter").addEventListener("input", filterPredictions);
-byId("export-button").addEventListener("click", exportCsv);
-byId("clear-filters").addEventListener("click", () => {
-  byId("search-input").value = "";
-  byId("class-filter").value = "";
-  byId("confidence-filter").value = "0";
-  filterPredictions();
-});
 byId("prediction-form").addEventListener("submit", submitPrediction);
 byId("prediction-form").addEventListener("reset", () => {
   byId("prediction-result").hidden = true;

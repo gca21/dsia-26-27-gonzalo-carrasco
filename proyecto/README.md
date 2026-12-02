@@ -85,7 +85,7 @@ En local, las pruebas de integración del pipeline usan `mock` y las pruebas de 
 
 El backend HTTP se limita al transporte y delega los casos de uso en `DashboardService`; los artefactos se leen mediante `FileArtifactRepository`. El dashboard usa Flask y plantillas Jinja, con estilos y comportamiento separados en assets. Su servidor actúa como adaptador HTTP del navegador al backend y no sirve datos estáticos de ejemplo: consulta salud, métricas, predicciones, logs, opciones y predicciones interactivas.
 
-La interfaz ofrece resumen operacional, exploración con búsqueda y filtros, exportación CSV de resultados filtrados y predicción bajo demanda. País y lugar de lanzamiento se obtienen del vocabulario aprendido; el backend vuelve a validarlos. El cliente tiene timeout, errores de usuario comprensibles y evita mostrar detalles técnicos de errores 5xx.
+La interfaz ofrece resumen operacional, exploración por nombre/NORAD ID, clase predicha, tipo de catálogo, confianza mínima y disponibilidad de explicación, y exportación CSV de resultados filtrados. Las seis columnas de la tabla son ordenables alternando descendente/ascendente. También permite predicción bajo demanda. País y lugar de lanzamiento se obtienen del vocabulario aprendido; el backend vuelve a validarlos. El cliente tiene timeout, errores de usuario comprensibles y evita mostrar detalles técnicos de errores 5xx.
 
 ```bash
 # Terminal 1: generar/actualizar el modelo y los artefactos

@@ -7,7 +7,7 @@
     <meta name="description" content="Monitoriza el catálogo SATCAT y clasifica objetos espaciales con Orbit Watch.">
     <title>Orbit Watch · Centro de operaciones</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
-    <script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
+    <script type="module" src="{{ url_for('static', filename='dashboard.js') }}"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -153,13 +153,22 @@
               <div class="filter-row">
                 <label class="search-field"><span class="sr-only">Buscar por nombre o NORAD ID</span><span aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="Buscar nombre o NORAD ID…"></label>
                 <label class="filter-field"><span>CLASE PREDICHA</span><select id="class-filter"><option value="">Todas las clases</option></select></label>
+                <label class="filter-field"><span>TIPO EN CATÁLOGO</span><select id="object-type-filter"><option value="">Todos los tipos</option></select></label>
                 <label class="filter-field confidence-filter"><span>PROBABILIDAD MÍNIMA · <b id="confidence-value">0%</b></span><input id="confidence-filter" type="range" min="0" max="100" step="5" value="0"></label>
+                <label class="filter-field"><span>EXPLICACIÓN IA</span><select id="explanation-filter"><option value="">Con o sin explicación</option><option value="available">Con explicación</option><option value="missing">Sin explicación</option></select></label>
               </div>
-              <div class="table-toolbar"><span id="results-count">Cargando predicciones…</span><span>Ordenadas por probabilidad</span></div>
+              <div class="table-toolbar"><span id="results-count">Cargando predicciones…</span><div class="table-toolbar-actions"><button class="text-button" id="clear-filters" type="button" disabled>Limpiar filtros</button><span id="sort-status" aria-live="polite">Orden inicial: probabilidad descendente</span></div></div>
               <div class="table-wrap explorer-table-wrap">
-                <table><thead><tr><th>NORAD ID</th><th>NOMBRE</th><th>TIPO EN CATÁLOGO</th><th>CLASE PREDICHA</th><th>PROBABILIDAD</th><th>EXPLICACIÓN</th></tr></thead><tbody id="explorer-table-body"><tr><td colspan="6" class="empty-cell">Cargando…</td></tr></tbody></table>
+                <table><thead><tr>
+                  <th scope="col" data-sort-column="NORAD_CAT_ID" aria-sort="none"><button class="sort-button" type="button" data-sort="NORAD_CAT_ID">NORAD ID <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
+                  <th scope="col" data-sort-column="SATNAME" aria-sort="none"><button class="sort-button" type="button" data-sort="SATNAME">NOMBRE <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
+                  <th scope="col" data-sort-column="OBJECT_TYPE" aria-sort="none"><button class="sort-button" type="button" data-sort="OBJECT_TYPE">TIPO EN CATÁLOGO <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
+                  <th scope="col" data-sort-column="PREDICTED_TYPE" aria-sort="none"><button class="sort-button" type="button" data-sort="PREDICTED_TYPE">CLASE PREDICHA <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
+                  <th scope="col" data-sort-column="PROBABILITY" aria-sort="none"><button class="sort-button" type="button" data-sort="PROBABILITY">PROBABILIDAD <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
+                  <th scope="col" data-sort-column="EXPLANATION" aria-sort="none"><button class="sort-button" type="button" data-sort="EXPLANATION">EXPLICACIÓN <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
+                </tr></thead><tbody id="explorer-table-body"><tr><td colspan="6" class="empty-cell">Cargando…</td></tr></tbody></table>
               </div>
-              <div class="empty-state" id="empty-results" hidden><span aria-hidden="true">⌕</span><strong>No hay resultados para estos filtros</strong><p>Prueba otro nombre, clase o nivel de probabilidad.</p><button class="text-button" id="clear-filters" type="button">Limpiar filtros</button></div>
+              <div class="empty-state" id="empty-results" hidden><span aria-hidden="true">⌕</span><strong>No hay resultados para estos filtros</strong><p>Prueba otros filtros o limpia la selección de arriba.</p></div>
             </article>
           </section>
 

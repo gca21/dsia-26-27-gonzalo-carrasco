@@ -20,6 +20,7 @@ def test_flask_dashboard_renders_assets_and_consumes_the_real_backend(
         page = client.get("/")
         css = client.get("/assets/dashboard.css")
         javascript = client.get("/assets/dashboard.js")
+        explorer_javascript = client.get("/assets/prediction-explorer.js")
         health = client.get("/dashboard-api/health")
         metrics = client.get("/dashboard-api/metrics")
         predictions = client.get("/dashboard-api/predictions")
@@ -33,7 +34,13 @@ def test_flask_dashboard_renders_assets_and_consumes_the_real_backend(
     assert css.status_code == 200
     assert b"@media (max-width: 580px)" in css.data
     assert javascript.status_code == 200
-    assert b"exportCsv" in javascript.data
+    assert b"createPredictionExplorer" in javascript.data
+    assert explorer_javascript.status_code == 200
+    assert b"exportCsv" in explorer_javascript.data
+    assert b"sortBy" in explorer_javascript.data
+    assert b"object-type-filter" in page.data
+    assert b"explanation-filter" in page.data
+    assert page.data.count(b'data-sort-column=') == 6
     assert health.json["status"] == "ok"
     assert metrics.json["model"]["f1_macro"] == 0.8
     assert predictions.json[0]["SATNAME"] == "Demo"
