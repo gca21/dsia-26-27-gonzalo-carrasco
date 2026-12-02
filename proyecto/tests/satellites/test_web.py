@@ -12,42 +12,6 @@ from satellites.config import Settings
 from satellites.web import DashboardServer
 
 
-@pytest.fixture
-def dashboard_server(tmp_path):
-    output_dir = tmp_path / "output"
-    output_dir.mkdir()
-    (output_dir / "metrics.json").write_text(json.dumps({
-        "status": "ok",
-        "rows_in": 100,
-        "rows_valid": 98,
-        "rows_invalid": 2,
-        "error_rate": 0.02,
-        "model": {"accuracy": 0.9, "f1_macro": 0.8, "baseline_f1_macro": 0.2},
-        "predictions": {
-            "objects": 1,
-            "explained": 1,
-            "by_type": {"PAYLOAD": 1},
-        },
-    }), encoding="utf-8")
-    (output_dir / "predictions.csv").write_text(
-        "NORAD_CAT_ID,SATNAME,OBJECT_TYPE,PREDICTED_TYPE,PROBABILITY,EXPLANATION\n"
-        "123,Demo,UNKNOWN,PAYLOAD,0.95,Explicación de prueba\n",
-        encoding="utf-8",
-    )
-    (output_dir / "model.joblib").write_bytes(b"test-model")
-    (output_dir / "run.log").write_text("Pipeline finished correctly\n", encoding="utf-8")
-
-    server = DashboardServer(("127.0.0.1", 0), output_dir)
-    thread = threading.Thread(target=server.serve_forever)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{server.server_port}"
-    finally:
-        server.shutdown()
-        thread.join()
-        server.server_close()
-
-
 def test_dashboard_api_serves_real_pipeline_artifacts(dashboard_server, monkeypatch):
     monkeypatch.setattr(
         DashboardServer,
@@ -55,7 +19,7 @@ def test_dashboard_api_serves_real_pipeline_artifacts(dashboard_server, monkeypa
         lambda _server: {"COUNTRY": ["US"], "SITE": ["AFETR"]},
     )
     with urlopen(f"{dashboard_server}/") as response:
-        page = response.read().decode("utf-8")
+        service_info = json.load(response)
     with urlopen(f"{dashboard_server}/api/health") as response:
         health = json.load(response)
     with urlopen(f"{dashboard_server}/api/metrics") as response:
@@ -67,9 +31,8 @@ def test_dashboard_api_serves_real_pipeline_artifacts(dashboard_server, monkeypa
     with urlopen(f"{dashboard_server}/api/options") as response:
         options = json.load(response)
 
-    assert "ORBIT WATCH" in page
-    assert "/api/predictions" in page
-    assert 'id="country-input" name="COUNTRY"' in page
+    assert service_info["service"] == "Orbit Watch API"
+    assert "/api/predictions" in service_info["endpoints"]
     assert health["status"] == "ok"
     assert metrics["model"]["f1_macro"] == 0.8
     assert predictions["items"][0]["PROBABILITY"] == 0.95
@@ -130,7 +93,10 @@ def test_on_demand_prediction_uses_validated_features_and_optional_ai(
         client_calls.append((args, kwargs))
         return FakeClient()
 
-    monkeypatch.setattr("satellites.web.get_client", fake_get_client)
+    monkeypatch.setattr(
+        "satellites.presentation.api_server.get_client",
+        fake_get_client,
+    )
     payload = {
         "LAUNCH": "2020-05-01",
         "APOGEE": 550,
@@ -295,7 +261,7 @@ def test_ai_provider_failure_is_logged_but_hidden_from_user(
         classmethod(lambda _cls: Settings(ai_provider="hf")),
     )
     monkeypatch.setattr(
-        "satellites.web.get_client",
+        "satellites.presentation.api_server.get_client",
         lambda *args, **kwargs: FailingClient(),
     )
     payload = {

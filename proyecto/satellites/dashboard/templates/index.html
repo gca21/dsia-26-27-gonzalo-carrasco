@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101c2d">
+    <meta name="description" content="Monitoriza el catálogo SATCAT y clasifica objetos espaciales con Orbit Watch.">
+    <title>Orbit Watch · Centro de operaciones</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+    <script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="/" aria-label="Orbit Watch, inicio">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <circle cx="20" cy="20" r="15" stroke="currentColor" stroke-width="1.5"/>
+              <ellipse cx="20" cy="20" rx="8" ry="17" stroke="currentColor" stroke-width="1.5" transform="rotate(42 20 20)"/>
+              <circle cx="27.5" cy="12.5" r="3" fill="#50D8C0"/>
+            </svg>
+          </span>
+          <span><strong>ORBIT</strong><small>WATCH · SATCAT</small></span>
+        </a>
+
+        <p class="nav-label">ESPACIO DE TRABAJO</p>
+        <nav class="main-nav" aria-label="Navegación principal">
+          <button class="nav-item active" type="button" data-view="overview" title="Resumen">
+            <span class="nav-icon" aria-hidden="true">◫</span> Resumen
+          </button>
+          <button class="nav-item" type="button" data-view="explorer" title="Explorar objetos">
+            <span class="nav-icon" aria-hidden="true">⌕</span> Explorar objetos
+          </button>
+          <button class="nav-item" type="button" data-view="predict" title="Nueva predicción">
+            <span class="nav-icon" aria-hidden="true">✳</span> Nueva predicción
+          </button>
+        </nav>
+
+        <div class="sidebar-spacer"></div>
+        <div class="sidebar-status">
+          <span class="status-dot" id="sidebar-status-dot"></span>
+          <div><strong id="sidebar-status-text">Conectando…</strong><small>API del modelo</small></div>
+        </div>
+        <p class="sidebar-foot">Clasificación asistida · v1.0</p>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="breadcrumbs"><span>Orbit Watch</span><span class="crumb-separator">/</span><strong id="breadcrumb-current">Resumen</strong></div>
+          <div class="topbar-actions">
+            <span class="last-updated" id="last-updated">Esperando datos</span>
+            <button class="button button-quiet" id="refresh-button" type="button">
+              <span aria-hidden="true">↻</span> Actualizar
+            </button>
+          </div>
+        </header>
+
+        <div class="content-wrap">
+          <div class="alert" id="global-alert" role="status" hidden></div>
+
+          <section class="page-view" id="view-overview" aria-labelledby="overview-title">
+            <div class="page-heading">
+              <div>
+                <p class="eyebrow">MONITORIZACIÓN · SATCAT</p>
+                <h1 id="overview-title">Centro de operaciones</h1>
+                <p class="page-subtitle">Estado del pipeline, calidad de datos y rendimiento del clasificador.</p>
+              </div>
+              <div class="service-pill" id="service-pill"><span class="status-dot"></span><span>Comprobando servicio</span></div>
+            </div>
+
+            <div class="metrics-grid">
+              <article class="metric-card">
+                <div class="metric-top"><span class="metric-label">REGISTROS PROCESADOS</span><span class="metric-icon icon-blue">▤</span></div>
+                <strong class="metric-value" id="metric-rows">—</strong>
+                <span class="metric-note" id="metric-valid">Esperando última ejecución</span>
+              </article>
+              <article class="metric-card">
+                <div class="metric-top"><span class="metric-label">OBJETOS CLASIFICADOS</span><span class="metric-icon icon-violet">✳</span></div>
+                <strong class="metric-value" id="metric-predictions">—</strong>
+                <span class="metric-note" id="metric-explained">Predicciones de la última ejecución</span>
+              </article>
+              <article class="metric-card">
+                <div class="metric-top"><span class="metric-label">F1 MACRO</span><span class="metric-icon icon-green">⌁</span></div>
+                <strong class="metric-value" id="metric-f1">—</strong>
+                <span class="metric-note" id="metric-baseline">Baseline: —</span>
+              </article>
+              <article class="metric-card">
+                <div class="metric-top"><span class="metric-label">CALIDAD DE DATOS</span><span class="metric-icon icon-amber">◉</span></div>
+                <strong class="metric-value" id="metric-quality">—</strong>
+                <span class="metric-note" id="metric-invalid">Tasa de filas válidas</span>
+              </article>
+            </div>
+
+            <div class="overview-grid">
+              <article class="panel distribution-panel">
+                <div class="panel-heading">
+                  <div><p class="eyebrow">SALIDA DEL MODELO</p><h2>Objetos por clase</h2></div>
+                  <span class="subtle-badge">Última ejecución</span>
+                </div>
+                <div id="class-distribution" class="bar-list"><p class="empty-note">Cargando distribución…</p></div>
+                <div class="panel-footnote"><span class="legend-dot"></span> Predicciones generadas para objetos no clasificados por el catálogo</div>
+              </article>
+
+              <article class="panel model-panel">
+                <div class="panel-heading">
+                  <div><p class="eyebrow">EVALUACIÓN</p><h2>Rendimiento del modelo</h2></div>
+                  <span class="metric-icon icon-green">⌁</span>
+                </div>
+                <div class="model-score">
+                  <div><span>Accuracy</span><strong id="model-accuracy">—</strong></div>
+                  <div><span>F1 macro</span><strong id="model-f1">—</strong></div>
+                </div>
+                <div class="comparison">
+                  <div class="comparison-label"><span>Modelo</span><strong id="model-f1-label">—</strong></div>
+                  <div class="track"><span id="model-f1-bar" class="track-fill fill-teal"></span></div>
+                  <div class="comparison-label"><span>Baseline · clase mayoritaria</span><strong id="baseline-label">—</strong></div>
+                  <div class="track"><span id="baseline-bar" class="track-fill fill-slate"></span></div>
+                </div>
+                <p class="panel-footnote">F1 macro da el mismo peso a cada clase; el baseline sirve como referencia sencilla.</p>
+              </article>
+            </div>
+
+            <div class="overview-grid lower-grid">
+              <article class="panel artifacts-panel">
+                <div class="panel-heading">
+                  <div><p class="eyebrow">ESTADO DEL SISTEMA</p><h2>Artefactos disponibles</h2></div>
+                </div>
+                <ul class="artifact-list" id="artifact-list"><li class="empty-note">Comprobando artefactos…</li></ul>
+              </article>
+              <article class="panel recent-panel">
+                <div class="panel-heading">
+                  <div><p class="eyebrow">MAYOR PROBABILIDAD</p><h2>Predicciones más probables</h2></div>
+                  <button class="text-button" type="button" data-view="explorer">Ver todas <span aria-hidden="true">→</span></button>
+                </div>
+                <div class="table-wrap">
+                  <table><thead><tr><th>OBJETO</th><th>CLASE</th><th>PROBABILIDAD</th></tr></thead><tbody id="recent-table-body"><tr><td colspan="3" class="empty-cell">Cargando…</td></tr></tbody></table>
+                </div>
+              </article>
+            </div>
+
+            <details class="logs-panel panel">
+              <summary><span><span class="eyebrow">OPERACIÓN</span><strong>Logs recientes</strong></span><span class="summary-hint">Ver actividad del pipeline <span aria-hidden="true">⌄</span></span></summary>
+              <pre id="recent-logs">Los logs aparecerán cuando el backend esté disponible.</pre>
+            </details>
+          </section>
+
+          <section class="page-view" id="view-explorer" aria-labelledby="explorer-title" hidden>
+            <div class="page-heading">
+              <div><p class="eyebrow">CATÁLOGO PREDICHO</p><h1 id="explorer-title">Explorar objetos</h1><p class="page-subtitle">Busca, filtra y descarga las predicciones de la última ejecución del pipeline.</p></div>
+              <button class="button button-secondary" id="export-button" type="button">↓ Descargar CSV</button>
+            </div>
+            <article class="panel explorer-panel">
+              <div class="filter-row">
+                <label class="search-field"><span class="sr-only">Buscar por nombre o NORAD ID</span><span aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="Buscar nombre o NORAD ID…"></label>
+                <label class="filter-field"><span>CLASE PREDICHA</span><select id="class-filter"><option value="">Todas las clases</option></select></label>
+                <label class="filter-field confidence-filter"><span>PROBABILIDAD MÍNIMA · <b id="confidence-value">0%</b></span><input id="confidence-filter" type="range" min="0" max="100" step="5" value="0"></label>
+              </div>
+              <div class="table-toolbar"><span id="results-count">Cargando predicciones…</span><span>Ordenadas por probabilidad</span></div>
+              <div class="table-wrap explorer-table-wrap">
+                <table><thead><tr><th>NORAD ID</th><th>NOMBRE</th><th>TIPO EN CATÁLOGO</th><th>CLASE PREDICHA</th><th>PROBABILIDAD</th><th>EXPLICACIÓN</th></tr></thead><tbody id="explorer-table-body"><tr><td colspan="6" class="empty-cell">Cargando…</td></tr></tbody></table>
+              </div>
+              <div class="empty-state" id="empty-results" hidden><span aria-hidden="true">⌕</span><strong>No hay resultados para estos filtros</strong><p>Prueba otro nombre, clase o nivel de probabilidad.</p><button class="text-button" id="clear-filters" type="button">Limpiar filtros</button></div>
+            </article>
+          </section>
+
+          <section class="page-view" id="view-predict" aria-labelledby="predict-title" hidden>
+            <div class="page-heading">
+              <div><p class="eyebrow">INFERENCIA BAJO DEMANDA</p><h1 id="predict-title">Clasificar un objeto</h1><p class="page-subtitle">El modelo local evalúa las características orbitales; no se reentrena con esta consulta.</p></div>
+              <span class="subtle-badge">Modelo scikit-learn</span>
+            </div>
+            <div class="prediction-layout">
+              <article class="panel form-panel">
+                <div class="panel-heading"><div><p class="eyebrow">DATOS DEL OBJETO</p><h2>Características orbitales</h2></div><button class="text-button" id="sample-button" type="button">Usar ejemplo</button></div>
+                <p class="form-intro">Completa los campos obligatorios. Los demás ayudan al modelo cuando están disponibles.</p>
+                <form id="prediction-form">
+                  <div class="form-grid">
+                    <label class="field"><span>Fecha de lanzamiento <b>*</b></span><input name="LAUNCH" type="date" value="2020-05-01" required></label>
+                    <label class="field"><span>Fecha de reentrada <small>OPCIONAL</small></span><input name="DECAY" type="date"></label>
+                    <label class="field"><span>Apogeo <b>*</b><small>KM</small></span><input name="APOGEE" type="number" min="0" step="any" value="550" required></label>
+                    <label class="field"><span>Perigeo <b>*</b><small>KM</small></span><input name="PERIGEE" type="number" min="0" step="any" value="540" required></label>
+                    <label class="field"><span>Periodo orbital <small>MIN</small></span><input name="PERIOD" type="number" min="0" step="any" value="95"></label>
+                    <label class="field"><span>Inclinación <small>GRADOS</small></span><input name="INCLINATION" type="number" min="0" max="180" step="any" value="53"></label>
+                    <label class="field"><span>País</span><select name="COUNTRY"><option value="">Sin especificar</option></select></label>
+                    <label class="field"><span>Lugar de lanzamiento</span><select name="SITE"><option value="">Sin especificar</option></select></label>
+                    <label class="field"><span>Tamaño radar</span><select name="RCS_SIZE"><option value="">Sin especificar</option><option>SMALL</option><option>MEDIUM</option><option>LARGE</option></select></label>
+                  </div>
+                  <div class="privacy-note"><span class="info-icon" aria-hidden="true">i</span><span>El modelo clasifica el objeto. Si solicitas una explicación, se enviarán los datos seleccionados al proveedor de IA configurado.</span></div>
+                  <label class="checkbox-field"><input name="explain" type="checkbox"><span>Generar una explicación breve con IA <small>(opcional)</small></span></label>
+                  <div class="form-actions"><button class="button button-primary" id="predict-button" type="submit"><span aria-hidden="true">✳</span> Clasificar objeto</button><button class="button button-quiet" type="reset">Limpiar campos</button></div>
+                </form>
+              </article>
+
+              <aside class="result-column">
+                <article class="panel result-placeholder" id="result-placeholder">
+                  <div class="placeholder-orbit" aria-hidden="true">◎</div><p class="eyebrow">RESULTADO DEL MODELO</p><h2>Tu predicción aparecerá aquí</h2><p>Completa las características orbitales y ejecuta la clasificación para ver la clase y las probabilidades.</p>
+                </article>
+                <article class="panel result-panel" id="prediction-result" hidden>
+                  <div class="result-topline"><span class="eyebrow">CLASE PREDICHA</span><span class="subtle-badge">Modelo local</span></div>
+                  <h2 id="result-class">—</h2>
+                  <div class="confidence-card"><span>Probabilidad máxima</span><strong id="result-confidence">—</strong></div>
+                  <div class="result-probabilities"><h3>Probabilidades por clase</h3><div id="result-bars" class="bar-list"></div></div>
+                  <div class="explanation-box" id="explanation-box" hidden><p class="eyebrow">EXPLICACIÓN GENERATIVA</p><p id="result-explanation"></p></div>
+                  <p class="result-disclaimer">La explicación es informativa; la clase y las probabilidades proceden exclusivamente del modelo.</p>
+                </article>
+                <div class="form-error" id="prediction-error" role="alert" hidden></div>
+                <article class="panel model-note"><span class="metric-icon icon-blue">ⓘ</span><div><strong>Sobre esta predicción</strong><p>Se aplican las mismas reglas de validación y categorías conocidas que en el pipeline. Una probabilidad no equivale a certeza.</p></div></article>
+              </aside>
+            </div>
+          </section>
+          <footer class="page-footer"><span>ORBIT WATCH</span><span>Clasificación experimental para revisión humana · SATCAT</span></footer>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

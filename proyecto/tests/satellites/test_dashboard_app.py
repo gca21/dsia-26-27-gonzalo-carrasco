@@ -1,0 +1,112 @@
+from __future__ import annotations
+
+from satellites.dashboard.api_client import DashboardAPIClient, DashboardAPIError
+from satellites.dashboard.server import MAX_REQUEST_BYTES, create_app
+from satellites.web import DashboardServer
+
+
+def test_flask_dashboard_renders_assets_and_consumes_the_real_backend(
+    dashboard_server, monkeypatch
+):
+    monkeypatch.setattr(
+        DashboardServer,
+        "get_prediction_options",
+        lambda _server: {"COUNTRY": ["US"], "SITE": ["AFETR"]},
+    )
+    app = create_app(DashboardAPIClient(dashboard_server))
+    app.testing = True
+
+    with app.test_client() as client:
+        page = client.get("/")
+        css = client.get("/assets/dashboard.css")
+        javascript = client.get("/assets/dashboard.js")
+        health = client.get("/dashboard-api/health")
+        metrics = client.get("/dashboard-api/metrics")
+        predictions = client.get("/dashboard-api/predictions")
+        options = client.get("/dashboard-api/options")
+        logs = client.get("/dashboard-api/logs")
+
+    assert page.status_code == 200
+    assert b"Centro de operaciones" in page.data
+    assert b"Explorar objetos" in page.data
+    assert b"Clasificar un objeto" in page.data
+    assert css.status_code == 200
+    assert b"@media (max-width: 580px)" in css.data
+    assert javascript.status_code == 200
+    assert b"exportCsv" in javascript.data
+    assert health.json["status"] == "ok"
+    assert metrics.json["model"]["f1_macro"] == 0.8
+    assert predictions.json[0]["SATNAME"] == "Demo"
+    assert options.json == {"COUNTRY": ["US"], "SITE": ["AFETR"]}
+    assert logs.json == ["Pipeline finished correctly"]
+
+
+def test_dashboard_forwards_prediction_and_preserves_safe_validation_errors():
+    class FakeBackend:
+        received_payload = None
+
+        def health(self):
+            return {}
+
+        def metrics(self):
+            return {}
+
+        def options(self):
+            return {}
+
+        def predictions(self):
+            return []
+
+        def logs(self):
+            return []
+
+        def predict(self, payload):
+            self.received_payload = payload
+            return {"prediction": {"object_type": "DEBRIS", "probability": 0.8}}
+
+    backend = FakeBackend()
+    app = create_app(backend)
+    app.testing = True
+    payload = {"LAUNCH": "2020-05-01", "APOGEE": 550, "PERIGEE": 540}
+
+    with app.test_client() as client:
+        result = client.post("/dashboard-api/predict", json=payload)
+
+    assert result.status_code == 200
+    assert result.json["prediction"]["object_type"] == "DEBRIS"
+    assert backend.received_payload == payload
+
+    class InvalidBackend(FakeBackend):
+        def predict(self, _payload):
+            raise DashboardAPIError("COUNTRY debe ser una categoría conocida", 400)
+
+    invalid_app = create_app(InvalidBackend())
+    with invalid_app.test_client() as client:
+        invalid = client.post("/dashboard-api/predict", json=payload)
+
+    assert invalid.status_code == 400
+    assert invalid.json["error"] == "COUNTRY debe ser una categoría conocida"
+
+
+def test_dashboard_rejects_non_object_prediction_payloads():
+    app = create_app()
+
+    with app.test_client() as client:
+        response = client.post("/dashboard-api/predict", json=["not", "an", "object"])
+
+    assert response.status_code == 400
+    assert response.json["error"] == "La solicitud debe contener un objeto JSON."
+
+
+def test_dashboard_limits_prediction_request_size():
+    app = create_app()
+
+    with app.test_client() as client:
+        response = client.post(
+            "/dashboard-api/predict",
+            data=b" " * (MAX_REQUEST_BYTES + 1),
+            content_type="application/json",
+        )
+
+    assert response.status_code == 413
+    assert response.json["error"] == "La solicitud supera el tamaño permitido."

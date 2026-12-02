@@ -1,0 +1,94 @@
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+from collections.abc import Callable
+from typing import Any
+
+from dotenv import load_dotenv
+from flask import Flask, Response, jsonify, render_template, request
+from waitress import serve
+from werkzeug.exceptions import RequestEntityTooLarge
+
+from satellites.dashboard.api_client import DashboardAPIClient, DashboardAPIError
+from satellites.dashboard.ports import DashboardBackend
+
+logger = logging.getLogger(__name__)
+MAX_REQUEST_BYTES = 16_384
+
+
+def create_app(backend: DashboardBackend | None = None) -> Flask:
+    app = Flask(__name__, static_folder="assets")
+    app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
+    dashboard_backend = backend or DashboardAPIClient(
+        os.getenv("SATELLITES_API_URL", "http://127.0.0.1:8000")
+    )
+
+    @app.get("/")
+    def index():
+        return render_template("index.html")
+
+    routes = {
+        "health": dashboard_backend.health,
+        "metrics": dashboard_backend.metrics,
+        "options": dashboard_backend.options,
+        "predictions": dashboard_backend.predictions,
+        "logs": dashboard_backend.logs,
+    }
+    for route, operation in routes.items():
+        app.add_url_rule(
+            f"/dashboard-api/{route}",
+            endpoint=f"dashboard_api_{route}",
+            view_func=_proxy(operation),
+            methods=["GET"],
+        )
+
+    @app.post("/dashboard-api/predict")
+    def predict():
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "La solicitud debe contener un objeto JSON."}), 400
+        try:
+            return jsonify(dashboard_backend.predict(payload))
+        except DashboardAPIError as error:
+            return jsonify({"error": str(error)}), error.status_code
+
+    @app.errorhandler(RequestEntityTooLarge)
+    def request_too_large(error):
+        logger.warning("Dashboard request exceeded the size limit: %s", error)
+        return jsonify({"error": "La solicitud supera el tamaño permitido."}), 413
+
+    return app
+
+
+def _proxy(operation: Callable[[], Any]) -> Callable[[], Response | tuple[Response, int]]:
+    def handle() -> Response | tuple[Response, int]:
+        try:
+            return jsonify(operation())
+        except DashboardAPIError as error:
+            return jsonify({"error": str(error)}), error.status_code
+
+    return handle
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Serve the Orbit Watch web dashboard")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8501)
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    load_dotenv()
+    args = parse_args(argv)
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    logger.info("Orbit Watch dashboard: http://%s:%d", args.host, args.port)
+    serve(create_app(), host=args.host, port=args.port)
+
+
+if __name__ == "__main__":
+    main()

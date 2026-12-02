@@ -25,8 +25,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install dependencies
-        run: python -m pip install -r requirements.txt
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
 
       - name: Run tests with coverage
         run: python -m pytest --cov=satellites --cov-report=term-missing --cov-fail-under=60

@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orbit-watch"
+version = "1.0.0"
+description = "SATCAT data pipeline, ML classification API, and Flask dashboard"
+requires-python = ">=3.12"
+dependencies = [
+    "huggingface-hub>=0.30,<3",
+    "flask>=3,<4",
+    "numpy>=1.26,<3",
+    "pandas>=2.2,<4",
+    "python-dotenv>=1.0,<2",
+    "requests>=2.32,<3",
+    "scikit-learn>=1.5,<2",
+    "waitress>=3,<4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3,<10",
+    "pytest-cov>=6,<8",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["satellites*"]
+exclude = ["tests*"]
+
+[tool.setuptools.package-data]
+"satellites.dashboard" = ["assets/*.css", "assets/*.js", "templates/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: tests that exercise integrated project workflows"]
+
+[tool.coverage.run]
+source = ["satellites"]

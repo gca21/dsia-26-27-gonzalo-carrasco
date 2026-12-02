@@ -1,10 +1,53 @@
 from __future__ import annotations
 
+import json
+import threading
+
 import numpy as np
 import pandas as pd
 import pytest
 
+from satellites.web import DashboardServer
 from satellites.train import SatellitesTrainer
+
+
+@pytest.fixture
+def dashboard_server(tmp_path):
+    output_dir = tmp_path / "output"
+    output_dir.mkdir()
+    (output_dir / "metrics.json").write_text(json.dumps({
+        "status": "ok",
+        "rows_in": 100,
+        "rows_valid": 98,
+        "rows_invalid": 2,
+        "error_rate": 0.02,
+        "model": {"accuracy": 0.9, "f1_macro": 0.8, "baseline_f1_macro": 0.2},
+        "predictions": {
+            "objects": 1,
+            "explained": 1,
+            "by_type": {"PAYLOAD": 1},
+        },
+    }), encoding="utf-8")
+    (output_dir / "predictions.csv").write_text(
+        "NORAD_CAT_ID,SATNAME,OBJECT_TYPE,PREDICTED_TYPE,PROBABILITY,EXPLANATION\n"
+        "123,Demo,UNKNOWN,PAYLOAD,0.95,Explicación de prueba\n",
+        encoding="utf-8",
+    )
+    (output_dir / "model.joblib").write_bytes(b"test-model")
+    (output_dir / "run.log").write_text(
+        "Pipeline finished correctly\n",
+        encoding="utf-8",
+    )
+
+    server = DashboardServer(("127.0.0.1", 0), output_dir)
+    thread = threading.Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
 
 
 @pytest.fixture
