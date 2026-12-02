@@ -31,6 +31,7 @@ def test_flask_dashboard_renders_assets_and_consumes_the_real_backend(
     assert b"Centro de operaciones" in page.data
     assert b"Explorar objetos" in page.data
     assert b"Clasificar un objeto" in page.data
+    assert b"refresh-button" not in page.data
     assert css.status_code == 200
     assert b"@media (max-width: 580px)" in css.data
     assert javascript.status_code == 200
@@ -46,6 +47,32 @@ def test_flask_dashboard_renders_assets_and_consumes_the_real_backend(
     assert predictions.json[0]["SATNAME"] == "Demo"
     assert options.json == {"COUNTRY": ["US"], "SITE": ["AFETR"]}
     assert logs.json == ["Pipeline finished correctly"]
+
+
+def test_dashboard_resolves_private_api_host_and_render_port(monkeypatch):
+    calls = []
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {"status": "ok"}
+
+    def fake_request(method, url, json, timeout):
+        calls.append(url)
+        return FakeResponse()
+
+    monkeypatch.delenv("SATELLITES_API_URL", raising=False)
+    monkeypatch.setenv("SATELLITES_API_HOST", "orbit-watch-api.internal")
+    monkeypatch.setenv("SATELLITES_API_PORT", "8000")
+    monkeypatch.setattr("satellites.dashboard.api_client.requests.request", fake_request)
+    app = create_app()
+
+    with app.test_client() as client:
+        response = client.get("/dashboard-api/health")
+
+    assert response.status_code == 200
+    assert calls == ["http://orbit-watch-api.internal:8000/api/health"]
 
 
 def test_dashboard_forwards_prediction_and_preserves_safe_validation_errors():

@@ -10,6 +10,8 @@ const byId = (id) => document.getElementById(id);
 const numberFormat = new Intl.NumberFormat("es-ES");
 const percentFormat = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
 const explorer = createPredictionExplorer();
+let refreshing = false;
+let refreshTimer;
 function text(id, value) {
   byId(id).textContent = value;
 }
@@ -45,50 +47,58 @@ async function request(path, options = {}) {
 }
 
 async function refreshDashboard() {
-  const button = byId("refresh-button");
-  button.disabled = true;
-  button.classList.add("is-loading");
-  const results = await Promise.allSettled([
-    request("/dashboard-api/health"),
-    request("/dashboard-api/metrics"),
-    request("/dashboard-api/predictions"),
-    request("/dashboard-api/logs"),
-    request("/dashboard-api/options"),
-  ]);
-  const [health, metrics, predictions, logs, options] = results;
-  const errors = [];
-  if (health.status === "fulfilled") {
-    state.health = health.value;
-    renderHealth(state.health);
-  } else {
-    setHealth("offline");
-    errors.push(health.reason.message);
+  if (refreshing) return;
+  refreshing = true;
+  let retrySoon = false;
+  try {
+    const results = await Promise.allSettled([
+      request("/dashboard-api/health"),
+      request("/dashboard-api/metrics"),
+      request("/dashboard-api/predictions"),
+      request("/dashboard-api/logs"),
+      request("/dashboard-api/options"),
+    ]);
+    const [health, metrics, predictions, logs, options] = results;
+    const errors = [];
+    if (health.status === "fulfilled") {
+      state.health = health.value;
+      renderHealth(state.health);
+    } else {
+      setHealth("offline");
+      errors.push(health.reason.message);
+    }
+    if (metrics.status === "fulfilled") {
+      state.metrics = metrics.value;
+      renderMetrics(state.metrics);
+    } else {
+      errors.push(metrics.reason.message);
+    }
+    if (predictions.status === "fulfilled") {
+      state.predictions = Array.isArray(predictions.value) ? predictions.value : [];
+      renderRecent(state.predictions);
+      explorer.setPredictions(state.predictions);
+    } else {
+      errors.push(predictions.reason.message);
+    }
+    if (logs.status === "fulfilled") {
+      byId("recent-logs").textContent = logs.value.join("\n") || "Sin actividad registrada.";
+    }
+    if (options.status === "fulfilled") {
+      state.options = options.value;
+      renderOptions(state.options);
+    }
+    renderAlert(errors.length ? [...new Set(errors)].join(" ") : "");
+    retrySoon = errors.length > 0;
+    const updatedAt = state.metrics?.updated_at;
+    text("last-updated", updatedAt ? `Datos del pipeline · ${formatDate(updatedAt)}` : "Actualización completada");
+  } finally {
+    refreshing = false;
+    window.clearTimeout(refreshTimer);
+    refreshTimer = window.setTimeout(
+      refreshDashboard,
+      retrySoon ? 30 * 1000 : 5 * 60 * 1000,
+    );
   }
-  if (metrics.status === "fulfilled") {
-    state.metrics = metrics.value;
-    renderMetrics(state.metrics);
-  } else {
-    errors.push(metrics.reason.message);
-  }
-  if (predictions.status === "fulfilled") {
-    state.predictions = Array.isArray(predictions.value) ? predictions.value : [];
-    renderRecent(state.predictions);
-    explorer.setPredictions(state.predictions);
-  } else {
-    errors.push(predictions.reason.message);
-  }
-  if (logs.status === "fulfilled") {
-    byId("recent-logs").textContent = logs.value.join("\n") || "Sin actividad registrada.";
-  }
-  if (options.status === "fulfilled") {
-    state.options = options.value;
-    renderOptions(state.options);
-  }
-  renderAlert(errors.length ? [...new Set(errors)].join(" ") : "");
-  const updatedAt = state.metrics?.updated_at;
-  text("last-updated", updatedAt ? `Datos del pipeline · ${formatDate(updatedAt)}` : "Actualización completada");
-  button.disabled = false;
-  button.classList.remove("is-loading");
 }
 
 function formatDate(value) {
@@ -327,7 +337,6 @@ function applySample() {
 document.querySelectorAll("[data-view]").forEach((button) => {
   button.addEventListener("click", () => setView(button.dataset.view));
 });
-byId("refresh-button").addEventListener("click", refreshDashboard);
 byId("prediction-form").addEventListener("submit", submitPrediction);
 byId("prediction-form").addEventListener("reset", () => {
   byId("prediction-result").hidden = true;
