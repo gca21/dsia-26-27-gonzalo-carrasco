@@ -1,0 +1,13 @@
+.env
+.env.*
+.git
+.venv
+.venv_backup
+.pytest_cache
+.coverage
+__pycache__
+*.py[cod]
+output
+models
+tests
+presentacion

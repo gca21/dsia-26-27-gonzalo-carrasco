@@ -1,0 +1,46 @@
+services:
+  api:
+    build: .
+    command: ["python", "-m", "satellites.web", "--host", "0.0.0.0", "--output-dir", "/app/output"]
+    environment:
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_MODEL: ${HF_MODEL:-openai/gpt-oss-120b}
+      HF_INFERENCE_PROVIDER: ${HF_INFERENCE_PROVIDER:-}
+    volumes:
+      - ${ORBIT_OUTPUT_DIR:-./output}:/app/output:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  dashboard:
+    build: .
+    command: ["python", "-m", "satellites.dashboard.server", "--host", "0.0.0.0", "--port", "8501"]
+    environment:
+      SATELLITES_API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8501:8501"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8501/', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
