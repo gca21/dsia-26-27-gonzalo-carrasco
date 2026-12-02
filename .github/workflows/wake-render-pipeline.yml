@@ -1,4 +1,4 @@
-name: Wake Render API for daily pipeline
+name: Wake Orbit Watch for daily pipeline
 
 on:
   schedule:
@@ -6,15 +6,15 @@ on:
   workflow_dispatch:
 
 jobs:
-  wake-api:
+  wake-service:
     runs-on: ubuntu-latest
     steps:
-      - name: Wake the API and wait for its pipeline
+      - name: Wake the service and wait for its pipeline
         env:
           RENDER_API_URL: ${{ vars.RENDER_API_URL }}
         run: |
           if [ -z "$RENDER_API_URL" ]; then
-            echo "Set the repository variable RENDER_API_URL to the Render API URL."
+            echo "Set the repository variable RENDER_API_URL to the single Render service URL."
             exit 1
           fi
 
@@ -27,5 +27,5 @@ jobs:
             sleep 30
           done
 
-          echo "The Render API did not become healthy before the retry limit."
+          echo "The Orbit Watch service did not become healthy before the retry limit."
           exit 1
