@@ -6,15 +6,28 @@ import pandas as pd
 import pytest
 
 from satellites.ai.client import MockClient
+from satellites.ai.explain import explain_prediction
 from satellites.downloader import DataSourceError
-from satellites.pipeline import GateError, PipelineConfig, SatellitesPipeline
+from satellites.application.pipeline import GateError, PipelineConfig, SatellitesPipeline
+from satellites.loader import CsvSatellitesRepository
+from satellites.predict import SatellitesPredictor
+from satellites.validator import SatellitesValidator
 
 pytestmark = pytest.mark.integration
 
 
 def make_pipeline(raw_csv, output_dir, trainer, downloader=None, **options):
     config = PipelineConfig(input_path=raw_csv, output_dir=output_dir, **options)
-    return SatellitesPipeline(config, MockClient(), trainer, downloader)
+    return SatellitesPipeline(
+        config,
+        MockClient(),
+        trainer=trainer,
+        repository_factory=CsvSatellitesRepository,
+        validator_factory=SatellitesValidator,
+        predictor_factory=SatellitesPredictor.load,
+        explanation_generator=explain_prediction,
+        downloader=downloader,
+    )
 
 
 class FakeDownloader:

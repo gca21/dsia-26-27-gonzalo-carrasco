@@ -1,25 +1,13 @@
 from __future__ import annotations
 
 import logging
-from typing import Protocol
 
 import requests
 from huggingface_hub import InferenceClient
 
+from satellites.application.ports import AIClientError, ModelClient
+
 logger = logging.getLogger(__name__)
-
-
-class AIClientError(Exception):
-    """Error configuring or calling the AI provider."""
-
-
-class ModelClient(Protocol):
-    """Contract shared by every provider: input=prompt, output=text"""
-
-    name: str
-
-    def complete(self, prompt: str) -> str: ...
-
 
 class MockClient:
     """Deterministic client used in tests and CI. It never calls the network"""

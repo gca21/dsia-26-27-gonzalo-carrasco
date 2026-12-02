@@ -6,14 +6,16 @@ from pathlib import Path
 
 from satellites.downloader import DataSourceError, SpaceTrackDownloader
 from satellites.ai.client import AIClientError, get_client
+from satellites.ai.explain import explain_prediction
+from satellites.application.pipeline import GateError, PipelineConfig, SatellitesPipeline
 from satellites.config import Settings
 from satellites.features import DataTransformationError
-from satellites.loader import DataLoadError
+from satellites.loader import CsvSatellitesRepository, DataLoadError
 from satellites.logging_setup import setup_logging
-from satellites.pipeline import GateError, PipelineConfig, SatellitesPipeline
-from satellites.predict import PredictionError
+from satellites.predict import PredictionError, SatellitesPredictor
 from satellites.train import TrainingError
-from satellites.validator import DataValidationError
+from satellites.train import SatellitesTrainer
+from satellites.validator import DataValidationError, SatellitesValidator
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +65,16 @@ def main(argv: list[str] | None = None) -> int:
         downloader = None
         if not args.no_download:
             downloader = SpaceTrackDownloader(settings.spacetrack_user, settings.spacetrack_pass)
-        SatellitesPipeline(config, client, downloader=downloader).run()
+        SatellitesPipeline(
+            config,
+            client,
+            trainer=SatellitesTrainer(),
+            repository_factory=CsvSatellitesRepository,
+            validator_factory=SatellitesValidator,
+            predictor_factory=SatellitesPredictor.load,
+            explanation_generator=explain_prediction,
+            downloader=downloader,
+        ).run()
     except GateError:
         return EXIT_GATE  # Already logged by the pipeline
     except (

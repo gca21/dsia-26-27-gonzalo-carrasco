@@ -4,7 +4,7 @@ import logging
 
 import pandas as pd
 
-from satellites.ai.client import AIClientError, ModelClient
+from satellites.application.ports import AIClientError, ModelClient
 
 logger = logging.getLogger(__name__)
 
