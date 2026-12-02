@@ -1,8 +1,8 @@
-# Proyecto II — Clasificación y explicación de objetos espaciales
+# Orbit Watch — Clasificación y monitorización de objetos espaciales
 
-Pipeline reproducible para validar el catálogo SATCAT de Space-Track, entrenar un clasificador scikit-learn y predecir el tipo de objetos cuyo catálogo no lo especifica. Para las predicciones más seguras, un cliente opcional puede redactar una explicación en español mediante Groq o Hugging Face. El modo `mock` permite ejecutar las pruebas y el pipeline sin llamar a un servicio de IA.
+Aplicación end-to-end para validar el catálogo SATCAT de Space-Track, entrenar un clasificador scikit-learn y predecir el tipo de objetos cuyo catálogo no lo especifica. El backend expone una API y el dashboard Flask/Jinja la consume por HTTP. Un cliente de IA opcional puede redactar una explicación en español mediante Groq o Hugging Face; nunca decide la clase. El modo `mock` permite ejecutar las pruebas y el pipeline sin llamadas externas.
 
-Este repositorio es la base del Proyecto III: el mismo núcleo de datos, entrenamiento, inferencia y cliente de IA se podrá ampliar con una API o aplicación, despliegue y monitorización.
+La demo se puede ejecutar localmente con dos servicios o empaquetar con Docker Compose.
 
 ## Dominio, datos y motivación
 
@@ -14,13 +14,13 @@ El dominio es la clasificación de objetos espaciales en `PAYLOAD`, `ROCKET BODY
 
 ## Instalación y configuración
 
-Se requiere Python 3.12 y las dependencias de [`requirements.txt`](requirements.txt).
+Se requiere Python 3.12 o posterior y Docker Compose opcionalmente.
 
 ```bash
 cd proyecto
 python3.12 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-python -m pip install -r requirements.txt
+python -m pip install -e ".[dev]"
 cp .env.example .env
 ```
 
@@ -81,19 +81,36 @@ La suite incluye pruebas unitarias de carga, validación, construcción de carac
 
 En local, las pruebas de integración del pipeline usan `mock` y las pruebas de los clientes HF y Groq simulan sus respuestas; no se necesita red ni credenciales de IA.
 
-## Dashboard web
+## Dashboard web y API
 
-El dashboard local sirve una interfaz web y una API de monitorización sin dependencias web adicionales. Consume los artefactos reales del pipeline (`metrics.json`, `predictions.csv`, `model.joblib` y `run.log`): muestra salud, calidad de datos, métricas del modelo, distribución de clases, explicaciones de IA, logs recientes y una tabla filtrable de predicciones. Incluye también un formulario para enviar un registro al modelo ya entrenado, ver las probabilidades por clase y, si se solicita, generar una explicación.
+El backend HTTP se limita al transporte y delega los casos de uso en `DashboardService`; los artefactos se leen mediante `FileArtifactRepository`. El dashboard usa Flask y plantillas Jinja, con estilos y comportamiento separados en assets. Su servidor actúa como adaptador HTTP del navegador al backend y no sirve datos estáticos de ejemplo: consulta salud, métricas, predicciones, logs, opciones y predicciones interactivas.
+
+La interfaz ofrece resumen operacional, exploración con búsqueda y filtros, exportación CSV de resultados filtrados y predicción bajo demanda. País y lugar de lanzamiento se obtienen del vocabulario aprendido; el backend vuelve a validarlos. El cliente tiene timeout, errores de usuario comprensibles y evita mostrar detalles técnicos de errores 5xx.
 
 ```bash
-# Terminal 1: generar/actualizar datos y artefactos; --no-download evita depender de Space-Track
-python -m satellites.cli --input data/satellites/satellites.csv --output-dir output/run --no-download
+# Terminal 1: generar/actualizar el modelo y los artefactos
+python -m satellites.cli --input data/satellites/satellites.csv --output-dir output --no-download
 
-# Terminal 2: arrancar el dashboard
-python -m satellites.web --output-dir output/run
+# Terminal 2: API
+python -m satellites.web --output-dir output
+
+# Terminal 3: dashboard Flask
+python -m satellites.dashboard.server --port 8501
 ```
 
-Abre <http://127.0.0.1:8000>. Si ya hay artefactos en `output/`, puedes usar `--output-dir output`. La API ofrece `GET /api/health`, `/api/metrics`, `/api/options`, `/api/predictions`, `/api/logs` y `POST /api/predict`. `/api/options` obtiene países y lugares de lanzamiento de las categorías aprendidas por el codificador del modelo; el formulario los presenta como desplegables y el backend rechaza valores que no estén en ese vocabulario. El tamaño radar usa las categorías definidas por el validador, y la clase orbital se deriva de las altitudes. `/api/predict` valida los datos con `SatellitesValidator`, deriva año y clase orbital, carga el modelo una vez y reutiliza `SatellitesPredictor`; no reentrena el modelo. La explicación es opcional, viene desactivada y requiere marcar la casilla. Con `AI_PROVIDER=groq` o `AI_PROVIDER=hf`, los campos orbitales usados en el prompt se envían al proveedor elegido; con `mock` no hay llamada externa. Si falla la explicación, el backend registra el detalle técnico en sus logs, pero la respuesta muestra solo un mensaje genérico y conserva la predicción. Ante datos inválidos o artefactos ausentes, la API devuelve un error HTTP explícito. El servidor escucha en `127.0.0.1` por defecto y está pensado para la demo local, no para exponerse directamente a Internet.
+Abre el dashboard en <http://127.0.0.1:8501>. El backend escucha en <http://127.0.0.1:8000>; `GET /` describe sus rutas y `GET /api/health` informa de la salud. Para cambiar el URL del backend configura `SATELLITES_API_URL`. El navegador habla con el dashboard Flask, que consulta la API real sin requerir CORS ni exponer sus detalles internos.
+
+La API ofrece `GET /api/health`, `/api/metrics`, `/api/options`, `/api/predictions`, `/api/logs` y `POST /api/predict`. El endpoint de predicción valida el esquema de entrada, fechas, datos orbitales y vocabulario categórico; deriva año y clase orbital, carga el modelo una vez y no reentrena por consulta. Los fallos de IA se registran en el servidor; la clasificación se devuelve aunque no haya explicación.
+
+### Ejecutar con Docker Compose
+
+Primero genera los artefactos localmente en `proyecto/output/` como en el primer comando de arriba. Después, desde `proyecto/`:
+
+```bash
+docker compose up --build
+```
+
+La UI queda en <http://127.0.0.1:8501> y la API en <http://127.0.0.1:8000>. Compose monta los artefactos en solo lectura y expone ambos servicios solo en localhost. Para usar otro directorio de artefactos, configura `ORBIT_OUTPUT_DIR`. Las claves de IA se pasan al proceso API con variables de entorno; no se copian al frontend ni a la imagen.
 
 Ejemplo de predicción sin explicación externa:
 
@@ -103,33 +120,36 @@ curl -X POST http://127.0.0.1:8000/api/predict \
   -d '{"LAUNCH":"2020-05-01","APOGEE":550,"PERIGEE":540,"PERIOD":95,"INCLINATION":53,"COUNTRY":"US","SITE":"AFETR","RCS_SIZE":"SMALL"}'
 ```
 
-## Estructura
+## Arquitectura y estructura
 
 ```text
 proyecto/
-├── satellites/             # Carga, validación, características, train, predict y pipeline
-│   ├── ai/                 # Clientes mock/HF/Groq y prompt de explicación
-│   ├── web.py              # API local de monitorización
-│   ├── dashboard.html      # Interfaz web
-│   └── scripts/            # Ejecución programada y comprobación de métricas
-├── tests/satellites/       # Pruebas unitarias y de integración
+├── satellites/
+│   ├── application/        # Casos de uso, puertos y orquestación del dashboard
+│   │   └── pipeline.py     # Orquestación de ingesta, gates y entrenamiento
+│   ├── dashboard/          # Flask/Jinja, cliente API y puerto de dashboard
+│   │   ├── templates/      # Interfaz web
+│   │   └── assets/         # CSS y JavaScript del navegador
+│   ├── infrastructure/     # Adaptador de lectura de artefactos
+│   ├── presentation/       # Servidor API y transporte HTTP
+│   ├── ai/                 # Clientes mock/HF/Groq y explicación
+│   ├── pipeline.py         # Compatibilidad con la ruta de importación anterior
+│   ├── train.py            # Entrenamiento y evaluación sklearn
+│   ├── predict.py          # Inferencia con el modelo guardado
+│   ├── validator.py        # Validación de datos de dominio
+│   └── web.py              # Entry point compatible para arrancar la API
+├── tests/satellites/       # Unit, integración y prueba frontend→API real
 ├── data/satellites/        # Muestra y datos locales
-├── output/                 # Artefactos, métricas y logs de ejecuciones
-├── .env.example            # Plantilla de configuración, sin secretos
-├── requirements.txt
+├── output/                 # Artefactos locales de ejecución
+├── Dockerfile              # Imagen de servicios
+├── docker-compose.yml      # API + Flask dashboard
+├── pyproject.toml          # Paquete, dependencias y configuración de tests
 └── AI_USAGE.md             # Registro de uso de IA
 ```
 
-## Siguiente nivel para el Proyecto III
+**Dirección de dependencias:** el dashboard recibe un puerto HTTP, y Flask adapta las interacciones del navegador a ese cliente; la API traduce HTTP a casos de uso. El pipeline de aplicación recibe fábricas para repositorio, validador y predictor, además de interfaces para entrenamiento y explicación. La CLI y los servidores componen las implementaciones concretas. CLI, API y dashboard son puntos de entrada separados.
 
-La demo ya cubre monitorización, exploración de resultados y predicción bajo demanda. Para completar el ciclo end-to-end y reforzar la presentación, los siguientes pasos recomendados son:
-
-1. Añadir métricas por clase y calibración para que las probabilidades sean más interpretables y señalar predicciones que deban revisarse.
-2. Comparar ejecuciones para visualizar cambios en calidad de datos, distribuciones y rendimiento del modelo.
-3. Ampliar CI con pruebas de contrato y un smoke test del dashboard usando el proveedor mock.
-4. Empaquetar API y dashboard para despliegue (por ejemplo, contenedor) y publicar una URL si el entorno lo permite; mientras tanto, la demo local queda documentada arriba.
-
-En la exposición conviene contar la separación de responsabilidades: scikit-learn toma la decisión tanto en el pipeline como en la predicción interactiva, la IA solo explica y el dashboard consume el backend real.
+**SOLID aplicado:** responsabilidades separadas (orquestación, validación, entrenamiento, inferencia, persistencia, transporte y UI); extensibilidad mediante protocolos e inyección de dependencias; sustitución de repositorios, validadores, predictores y clientes con dobles en pruebas; e interfaces pequeñas. Las capas de aplicación no dependen de Flask ni del servidor HTTP.
 
 ## Uso de IA
 
