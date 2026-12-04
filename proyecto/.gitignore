@@ -1,4 +1,6 @@
 *.json
+!output/metrics.json
+*.joblib
 ventas_limpias.csv
 satellites.csv
 clean_satellites.csv

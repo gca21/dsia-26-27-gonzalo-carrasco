@@ -38,6 +38,17 @@ python -m satellites.cli \
 
 La ejecución descarga el SATCAT actual, carga y valida las filas, comprueba el umbral de calidad, entrena y evalúa el clasificador, y predice los registros no clasificados. El modelo explica hasta tres predicciones con mayor probabilidad usando el cliente configurado. Para procesar un CSV ya descargado, añade `--no-download`. La ruta de entrada debe existir y contener datos suficientes para entrenar.
 
+El comando `satellites.cli` ejecuta el pipeline completo y vuelve a entrenar el modelo. Para inferir con un modelo existente sin entrenar, utiliza `predict`:
+
+```bash
+python -m satellites.cli predict \
+  --model-dir output/run \
+  --input data/satellites/objetos_a_clasificar.csv \
+  --output output/predicciones_nuevas.csv
+```
+
+El CSV de entrada debe incluir `LAUNCH`, `DECAY`, `PERIOD`, `INCLINATION`, `APOGEE`, `PERIGEE`, `COUNTRY`, `SITE`, `ORBIT_CLASS` y `RCS_SIZE`. La salida conserva las columnas de entrada y añade `PREDICTED_TYPE` y `PROBABILITY`. También se puede invocar directamente como `python -m satellites.predict` con los mismos argumentos.
+
 Opciones disponibles:
 
 - `--max-error-rate`: proporción máxima de filas inválidas (por defecto `0.1`).
@@ -45,7 +56,7 @@ Opciones disponibles:
 - `--explain-top`: máximo de predicciones a explicar (por defecto `3`, `0` desactiva las explicaciones).
 - `--no-download`: utiliza el CSV local en vez de descargarlo.
 
-El directorio de salida contiene `clean_satellites.csv`, `invalid_satellites.csv`, `model.joblib`, `metadata.json`, `predictions.csv`, `metrics.json` y `run.log`. El modelo se vuelve a entrenar en cada ejecución y se guarda junto con sus metadatos, puede regenerarse con el comando anterior y una fuente de datos válida.
+El directorio de salida contiene `clean_satellites.csv`, `invalid_satellites.csv`, `model.joblib`, `metadata.json`, `predictions.csv`, `metrics.json` y `run.log`. Los modelos (`*.joblib`) no se versionan por su tamaño; se regeneran ejecutando el pipeline completo con una fuente de datos válida y los gates configurados. `output/metrics.json` sí se versiona para conservar evidencia de la última ejecución.
 
 ## Modelo scikit-learn
 
@@ -53,11 +64,11 @@ El directorio de salida contiene `clean_satellites.csv`, `invalid_satellites.csv
 
 La evaluación utiliza una partición agrupada y estratificada por evento de lanzamiento (`LAUNCH` + `SITE`) para reducir la fuga de información entre fragmentos de un mismo evento. Se informan accuracy, F1, métricas por clase, matriz de confusión y una línea base `DummyClassifier`. El pipeline detiene la ejecución si no se supera el umbral de F1.
 
-Como referencia, la ejecución registrada en `output/metrics.json` el 12-11-2026 procesó 71.305 filas, validó 69.196 (tasa de error del 2,96 %) y obtuvo accuracy `0.9063` y F1 `0.8579`, frente a `0.2213` de F1 para la línea base. Predijo 478 objetos y generó tres explicaciones. Estas métricas dependen de la versión y del contenido del catálogo y no son una garantía para ejecuciones futuras.
+Como referencia, la ejecución registrada en `output/metrics.json` el 02-12-2026 procesó 71.478 filas, validó 69.369 (tasa de error del 2,95 %) y obtuvo accuracy `0.9074` y F1 `0.8624`, frente a `0.2210` de F1 para la línea base. Predijo 524 objetos y generó tres explicaciones. Estas métricas dependen de la versión y del contenido del catálogo y no son una garantía para ejecuciones futuras.
 
 ## Proveedores de IA y explicación
 
-El borde de IA está definido en [`satellites/ai/client.py`](satellites/ai/client.py): `MockClient`, `HFClient` y `GroqClient` comparten el contrato `complete(prompt) -> str`. `GroqClient` usa la API compatible con OpenAI de Groq y la variable `GROQ_API_KEY`; `HFClient` usa `huggingface_hub.InferenceClient` y las credenciales de Hugging Face. Para activar Groq en local, configura en `.env`:
+El borde de IA está definido en [`satellites/ai/client.py`](satellites/ai/client.py): `MockClient`, `HFClient` y `GroqClient` comparten el contrato `complete(prompt) -> str`. `GroqClient` usa la API compatible con OpenAI de Groq y la variable `GROQ_API_KEY`; `HFClient` usa `huggingface_hub.InferenceClient` y las credenciales de Hugging Face. El cliente HF reintenta errores transitorios (timeouts, errores de red y HTTP 429/5xx) con backoff exponencial, hasta tres reintentos; los errores no transitorios se devuelven inmediatamente. Para activar Groq en local, configura en `.env`:
 
 ```dotenv
 AI_PROVIDER=groq
