@@ -1,0 +1,26 @@
+{
+  "download": {
+    "downloaded": true,
+    "rows": 71478,
+    "at": "2026-12-02T11:09:21+00:00"
+  },
+  "rows_in": 71478,
+  "rows_valid": 69369,
+  "rows_invalid": 2109,
+  "error_rate": 0.0295,
+  "model": {
+    "accuracy": 0.9073805026877815,
+    "f1_macro": 0.8624100778319433,
+    "baseline_f1_macro": 0.2210352529863067
+  },
+  "predictions": {
+    "objects": 524,
+    "explained": 3,
+    "by_type": {
+      "PAYLOAD": 404,
+      "DEBRIS": 90,
+      "ROCKET BODY": 30
+    }
+  },
+  "status": "ok"
+}

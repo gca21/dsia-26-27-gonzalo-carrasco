@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import logging
+import time
 
 import requests
 from huggingface_hub import InferenceClient
+from huggingface_hub.errors import HfHubHTTPError
 
 from satellites.application.ports import AIClientError, ModelClient
 
 logger = logging.getLogger(__name__)
+
 
 class MockClient:
     """Deterministic client used in tests and CI. It never calls the network"""
@@ -22,6 +25,8 @@ class HFClient:
     """Hugging Face Inference Providers client (chat completion task)"""
 
     name = "hf"
+    MAX_RETRIES = 3
+    BACKOFF_BASE_SECONDS = 1
 
     def __init__(
         self,
@@ -39,15 +44,41 @@ class HFClient:
         )
 
     def complete(self, prompt: str) -> str:
-        try:
-            response = self._client.chat_completion(
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=self.max_tokens,
-                temperature=0.0,
-            )
-            return response.choices[0].message.content or ""
-        except Exception as error: 
-            raise AIClientError(f"Hugging Face call failed: {error}") from error
+        for attempt in range(self.MAX_RETRIES + 1):
+            try:
+                response = self._client.chat_completion(
+                    messages=[{"role": "user", "content": prompt}],
+                    max_tokens=self.max_tokens,
+                    temperature=0.0,
+                )
+                return response.choices[0].message.content or ""
+            except Exception as error:
+                if not self._is_retryable(error) or attempt == self.MAX_RETRIES:
+                    raise AIClientError(
+                        f"Hugging Face call failed: {error}"
+                    ) from error
+
+                delay = self.BACKOFF_BASE_SECONDS * (2**attempt)
+                logger.warning(
+                    "Transient Hugging Face failure; retrying in %d seconds "
+                    "(attempt %d/%d): %s",
+                    delay,
+                    attempt + 1,
+                    self.MAX_RETRIES,
+                    error,
+                )
+                time.sleep(delay)
+
+        raise AssertionError("HF retry loop exited without a result or error")
+
+    @staticmethod
+    def _is_retryable(error: Exception) -> bool:
+        if isinstance(error, (TimeoutError, ConnectionError, requests.RequestException)):
+            return True
+        if isinstance(error, HfHubHTTPError):
+            status_code = error.response.status_code
+            return status_code == 429 or status_code >= 500
+        return False
 
 
 class GroqClient:

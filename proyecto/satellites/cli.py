@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import sys
 from pathlib import Path
 
 from satellites.downloader import DataSourceError, SpaceTrackDownloader
@@ -12,7 +13,7 @@ from satellites.config import Settings
 from satellites.features import DataTransformationError
 from satellites.loader import CsvSatellitesRepository, DataLoadError
 from satellites.logging_setup import setup_logging
-from satellites.predict import PredictionError, SatellitesPredictor
+from satellites.predict import PredictionError, SatellitesPredictor, main as predict_main
 from satellites.train import TrainingError
 from satellites.train import SatellitesTrainer
 from satellites.validator import DataValidationError, SatellitesValidator
@@ -42,6 +43,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv and argv[0] == "predict":
+        return predict_main(argv[1:])
+
     args = parse_args(argv)
     setup_logging(args.output_dir)
 

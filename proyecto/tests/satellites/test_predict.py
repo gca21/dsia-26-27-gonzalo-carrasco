@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 
+import pandas as pd
 import pytest
 
+from satellites.cli import main as cli_main
 from satellites.predict import PredictionError, SatellitesPredictor
 
 
@@ -45,6 +47,33 @@ def test_predict_one_returns_type_and_probabilities(model_dir, new_objects):
     assert result["object_type"] in {"PAYLOAD", "ROCKET BODY", "DEBRIS"}
     assert result["probability"] == max(result["probabilities"].values())
     assert sum(result["probabilities"].values()) == pytest.approx(1.0)
+
+
+def test_predict_cli_loads_existing_model_without_retraining(
+    model_dir, new_objects, monkeypatch, tmp_path
+):
+    input_path = tmp_path / "objects.csv"
+    output_path = tmp_path / "result.csv"
+    new_objects.to_csv(input_path, index=False)
+    monkeypatch.setattr(
+        "satellites.cli.SatellitesTrainer.train",
+        lambda *_args, **_kwargs: pytest.fail("predict command must not train"),
+    )
+
+    result = cli_main([
+        "predict",
+        "--model-dir",
+        str(model_dir),
+        "--input",
+        str(input_path),
+        "--output",
+        str(output_path),
+    ])
+
+    predictions = pd.read_csv(output_path)
+    assert result == 0
+    assert len(predictions) == len(new_objects)
+    assert {"PREDICTED_TYPE", "PROBABILITY"} <= set(predictions.columns)
 
 
 def test_categorical_options_come_from_the_fitted_preprocessor(

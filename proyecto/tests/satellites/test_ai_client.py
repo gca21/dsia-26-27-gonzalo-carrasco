@@ -80,6 +80,28 @@ def test_hf_client_wraps_provider_errors(monkeypatch):
         client.complete("hello")
 
 
+def test_hf_client_retries_transient_timeouts_with_exponential_backoff(monkeypatch):
+    attempts = []
+    delays = []
+
+    class RetryingInferenceClient(FakeInferenceClient):
+        def chat_completion(self, messages, max_tokens, temperature):
+            attempts.append(None)
+            if len(attempts) < 3:
+                raise TimeoutError("provider timed out")
+            return super().chat_completion(messages, max_tokens, temperature)
+
+    monkeypatch.setattr(client_module, "InferenceClient", RetryingInferenceClient)
+    monkeypatch.setattr(client_module.time, "sleep", delays.append)
+    client = HFClient(model="owner/name", token="hf_token")
+
+    answer = client.complete("hello")
+
+    assert answer == "answer from owner/name: hello"
+    assert len(attempts) == 3
+    assert delays == [1, 2]
+
+
 def test_hf_client_passes_the_inference_provider(monkeypatch):
     # Arrange
     captured = {}

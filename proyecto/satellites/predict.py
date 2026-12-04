@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 from pathlib import Path
@@ -8,10 +9,13 @@ import joblib
 import pandas as pd
 import sklearn
 
-from satellites.features import SatellitesFeatureBuilder
+from satellites.features import DataTransformationError, SatellitesFeatureBuilder
 from satellites.train import SatellitesTrainer
 
 logger = logging.getLogger(__name__)
+
+EXIT_OK = 0
+EXIT_CONFIG = 2
 
 
 class PredictionError(Exception):
@@ -100,11 +104,39 @@ class SatellitesPredictor:
         }
 
 
-if __name__ == "__main__":
-    root = Path(__file__).resolve().parent.parent
-    logging.basicConfig(level="INFO", format="%(asctime)s %(levelname)s %(name)s %(message)s")
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="satellites predict",
+        description="Predict satellite object types using an already-trained model",
+    )
+    parser.add_argument("--model-dir", required=True, type=Path)
+    parser.add_argument("--input", required=True, type=Path, help="CSV with SATCAT features")
+    parser.add_argument("--output", required=True, type=Path, help="Destination predictions CSV")
+    args = parser.parse_args(argv)
 
-    predictor = SatellitesPredictor.load(root / "models")
-    sample = pd.read_csv(root / "data/satellites/clean_satellites.csv").sample(5, random_state=0)
-    result = predictor.predict_batch(sample)
-    print(result[["SATNAME", "OBJECT_TYPE", "PREDICTED_TYPE", "PROBABILITY"]])
+    logging.basicConfig(
+        level="INFO", format="%(asctime)s %(levelname)s %(name)s %(message)s"
+    )
+    try:
+        predictor = SatellitesPredictor.load(args.model_dir)
+        input_data = pd.read_csv(args.input, encoding="utf-8")
+        predictions = predictor.predict_batch(input_data)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        predictions.to_csv(args.output, index=False)
+    except (
+        OSError,
+        UnicodeDecodeError,
+        ValueError,
+        pd.errors.ParserError,
+        DataTransformationError,
+        PredictionError,
+    ) as error:
+        logger.error("Prediction failed: %s", error)
+        return EXIT_CONFIG
+
+    logger.info("Predictions for %d rows written to %s", len(predictions), args.output)
+    return EXIT_OK
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
